@@ -80,6 +80,38 @@ class NosLevelSelectionTest(unittest.TestCase):
         sorted_pcs = sorted(pc_codes, key=database._natural_sort_key)
         self.assertEqual(sorted_pcs, ["1.1", "1.2", "1.3", "1.10", "1.20"])
 
+    def test_auto_track_portfolio_progress_tracks_only_provided_supported_pcs(self):
+        fake_portfolio = {"id": "port-123"}
+        fake_pc_options = [
+            {"label": "AGR/L2/U1 - 1 - 1.1", "pc_id": 10000, "unit_id": 100},
+            {"label": "AGR/L2/U1 - 1 - 1.2", "pc_id": 10001, "unit_id": 100},
+        ]
+        upserted = []
+
+        def mock_upsert(portfolio_id, pc_id, unit_id, status, evidence_report_id, assessed_by):
+            upserted.append((portfolio_id, pc_id, unit_id, status))
+            return True, None
+
+        with patch("database.fetch_portfolio_by_student_and_trade", return_value=fake_portfolio), \
+             patch("database.fetch_pc_options_for_portfolio", return_value=fake_pc_options), \
+             patch("database.upsert_pc_progress", side_effect=mock_upsert):
+            # Only supported PC 1.1 is provided
+            found, count, err = database.auto_track_portfolio_progress(
+                student_name="Ada Lovelace",
+                trade_id=1,
+                trade_level_id=10,
+                selected_pcs=["AGR/L2/U1 - 1 - 1.1: Select tool"],
+                evidence_report_id="rep-1",
+                assessed_by="user-1",
+            )
+
+        self.assertTrue(found)
+        self.assertEqual(count, 1)
+        self.assertEqual(len(upserted), 1)
+        self.assertEqual(upserted[0], ("port-123", 10000, 100, "passed"))
+        # PC 1.2 was not in supported list and was never upserted
+        self.assertNotIn(("port-123", 10001, 100, "passed"), upserted)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,18 @@
-# Tests report parsing and unit-code helpers in file_utils.
+# Tests report parsing, normalization, section splitting, and Word export in file_utils.
+from io import BytesIO
 import unittest
+from docx import Document
 
-from file_utils import get_unit_number, parse_report_chunks
+from file_utils import (
+    get_unit_number,
+    parse_report_chunks,
+    normalize_pc_mappings,
+    extract_inline_pc_mappings,
+    categorize_selected_pcs,
+    format_pc_summary,
+    split_report_sections,
+    export_to_word,
+)
 
 
 class FileUtilsParsingTest(unittest.TestCase):
@@ -25,6 +36,97 @@ class FileUtilsParsingTest(unittest.TestCase):
         self.assertEqual(chunks[0]["mapping"], "LO 1:PC 1.1: Prepare pond conditions")
         self.assertEqual(chunks[1]["unit"], "7")
         self.assertEqual(chunks[1]["mapping"], "LO 1:PC 1.2: Stock fingerlings safely")
+
+    def test_normalize_pc_mappings_various_formats(self):
+        cases = [
+            ("(ICT/SMC/004/L2 - 1:PC 1.2)", "(ICT/SMC/004/L2 - LO1:PC 1.2)"),
+            ("(ICT/SMC/004/L2 - LO 1:PC 1.2)", "(ICT/SMC/004/L2 - LO1:PC 1.2)"),
+            ("(ICT/SMC/004/L2 - LO1 : PC 1.2)", "(ICT/SMC/004/L2 - LO1:PC 1.2)"),
+            ("(ICT/SMC/004/L2 - LO1 PC 1.2)", "(ICT/SMC/004/L2 - LO1:PC 1.2)"),
+            ("(ICT/SMC/004/L2 - LO1:1.2)", "(ICT/SMC/004/L2 - LO1:PC 1.2)"),
+            ("(ICT/SMC/004/L2 - LO1:PC1.2)", "(ICT/SMC/004/L2 - LO1:PC 1.2)"),
+            ("(ICT/SMC/004/L2 - LO1:PC 1.2.)", "(ICT/SMC/004/L2 - LO1:PC 1.2)."),
+        ]
+        for raw, expected in cases:
+            self.assertEqual(normalize_pc_mappings(raw), expected)
+
+    def test_extract_inline_pc_mappings(self):
+        text = (
+            "Candidate tightened screws (AGR/AEM/L2/004 - LO1:PC 1.1). "
+            "Then tested hydraulic pressure (AGR/AEM/L2/004 - LO1:PC 1.2; LO1:PC 1.3)."
+        )
+        mappings = extract_inline_pc_mappings(text)
+        self.assertEqual(len(mappings), 3)
+        self.assertIn(("AGR/AEM/L2/004", "1", "1.1"), mappings)
+        self.assertIn(("AGR/AEM/L2/004", "1", "1.2"), mappings)
+        self.assertIn(("AGR/AEM/L2/004", "1", "1.3"), mappings)
+
+    def test_categorize_selected_pcs(self):
+        selected_pcs = [
+            "AGR/AEM/L2/004 - 1 - 1.1: Work in line with organizational standard.",
+            "AGR/AEM/L2/004 - 1 - 1.2: Follow safety rules.",
+            "AGR/AEM/L2/005 - 2 - 2.1: Check oil levels.",
+        ]
+        narrative = "The candidate put on PPE and checked the circuit breaker before starting the tractor (AGR/AEM/L2/004 - LO1:PC 1.2)."
+
+        supported, unsupported = categorize_selected_pcs(selected_pcs, narrative)
+        self.assertEqual(supported, ["AGR/AEM/L2/004 - 1 - 1.2: Follow safety rules."])
+        self.assertEqual(
+            unsupported,
+            [
+                "AGR/AEM/L2/004 - 1 - 1.1: Work in line with organizational standard.",
+                "AGR/AEM/L2/005 - 2 - 2.1: Check oil levels.",
+            ],
+        )
+
+    def test_format_pc_summary_does_not_label_as_achieved(self):
+        pcs = [
+            "AGR/AEM/L2/004 - 1 - 1.2: Follow safety rules.",
+            "AGR/AEM/L2/004 - 1 - 1.3: Safe storage.",
+        ]
+        summary = format_pc_summary(pcs)
+        self.assertIn("Unit AGR/AEM/L2/004 - LO 1:PC 1.2, PC 1.3", summary)
+        self.assertNotIn("achieved", summary.lower())
+
+    def test_split_report_sections(self):
+        full_text = (
+            "Narrative paragraph 1 (ICT/SMC/004/L2 - LO1:PC 1.2).\n"
+            "\n----- UNSUPPORTED SELECTED CRITERIA -----\n"
+            "- ICT/SMC/004/L2 - LO1:PC 1.1\n"
+            "\n----- SUMMARY OF PERFORMANCE CRITERIA -----\n"
+            "Supported Criteria:\nUnit ICT/SMC/004/L2 - LO 1:PC 1.2\n"
+        )
+        sections = split_report_sections(full_text)
+        self.assertEqual(sections["narrative"], "Narrative paragraph 1 (ICT/SMC/004/L2 - LO1:PC 1.2).")
+        self.assertIn("ICT/SMC/004/L2 - LO1:PC 1.1", sections["unsupported"])
+        self.assertIn("Supported Criteria:", sections["summary"])
+
+    def test_export_to_word_excludes_unsupported_and_summary_sections(self):
+        report_text = (
+            "Ada began the workshop session at 9:00AM in the quiet bay. "
+            "She gripped the torque wrench firmly and secured the bolts on the housing "
+            "(ICT/SMC/004/L2 - LO1:PC 1.2). The session completed at 12:00PM.\n\n"
+            "----- UNSUPPORTED SELECTED CRITERIA -----\n"
+            "The following selected criteria were not supported by documented evidence in this session:\n"
+            "- ICT/SMC/004/L2 - LO1:PC 1.1\n\n"
+            "----- SUMMARY OF PERFORMANCE CRITERIA -----\n"
+            "Supported Criteria:\nUnit ICT/SMC/004/L2 - LO 1:PC 1.2\n\n"
+            "Unsupported Criteria (Not Evidenced in Session):\nUnit ICT/SMC/004/L2 - LO 1:PC 1.1\n"
+        )
+        doc_bytes = export_to_word(
+            name="Ada Lovelace",
+            date="November 10, 2026",
+            report_text=report_text,
+            assessor_name="Assessor Jibril",
+            selected_pcs=["ICT/SMC/004/L2 - 1 - 1.2: Bolt housing"],
+        )
+        doc = Document(BytesIO(doc_bytes))
+        main_table = doc.tables[2]  # Performance evidence table
+        all_grid_text = " ".join([cell.text for row in main_table.rows for cell in row.cells])
+        self.assertNotIn("UNSUPPORTED", all_grid_text)
+        self.assertNotIn("SUMMARY OF PERFORMANCE CRITERIA", all_grid_text)
+        self.assertIn("LO1:PC 1.2", all_grid_text)
+        self.assertNotIn("LO1:PC 1.1", all_grid_text)
 
 
 if __name__ == "__main__":

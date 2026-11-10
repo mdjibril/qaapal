@@ -1,7 +1,14 @@
 import streamlit as st
 import datetime
 import time
-from file_utils import export_to_word, normalize_inline_mapping_lo_prefix
+from file_utils import (
+    export_to_word,
+    normalize_inline_mapping_lo_prefix,
+    normalize_pc_mappings,
+    categorize_selected_pcs,
+    format_pc_summary,
+    split_report_sections
+)
 from ai_utils import validate_and_generate
 from auth_utils import get_secret
 from security_utils import sanitize_text_input, sanitize_notes_input
@@ -82,7 +89,7 @@ def main():
             atmosphere = sanitize_notes_input(raw_atmosphere, 500)
 
     
-    st.markdown("#### Step 2: Select Achieved PCs")
+    st.markdown("#### Step 2: Select Performance Criteria")
 
     trade_id = st.session_state.get('selected_trade_id')
     trade_level_id = st.session_state.get('selected_trade_level_id')
@@ -209,6 +216,17 @@ Return a JSON array of the PC strings that are demonstrably evidenced in the not
     selected_pcs = st.session_state.get('current_selected_pcs', [])
     st.info(f"Selected: {len(selected_pcs)} Performance Criteria")
 
+    st.markdown("#### Step 4: Report Mode")
+    report_mode = st.radio(
+        "Select Generation Mode",
+        options=["Evidence-only (Default)", "Criteria guidance"],
+        index=0,
+        help="Evidence-only: Maps only criteria directly supported by your observation notes. Unsupported criteria are listed separately by code.\nCriteria guidance: Preserves criteria guidance and narrative mapping.",
+        horizontal=True,
+        key="dash_report_mode"
+    )
+    mode_param = "evidence_only" if "Evidence-only" in report_mode else "criteria_guidance"
+
     # --- GENERATION LOGIC ---
     if is_out_of_credits:
         selar_base = get_secret(["payments", "selar_link"], "payments__selar_link") or "https://selar.com/nsqassessment-platformpass"
@@ -293,6 +311,7 @@ Return a JSON array of the PC strings that are demonstrably evidenced in the not
                     trade_context=trade_context,
                     learning_moment=learning_moment,
                     selected_pcs=selected_pcs,
+                    mode=mode_param,
                 )
 
                 system_prompt = prompt_bundle["system_prompt"]
@@ -313,22 +332,44 @@ Return a JSON array of the PC strings that are demonstrably evidenced in the not
                 if isinstance(ai_narrative, str) and "API_ERROR" in ai_narrative:
                     st.error(ai_narrative)
                 else:
-                    ai_narrative = normalize_inline_mapping_lo_prefix(ai_narrative)
-                    st.write("📊 Generating criteria summary block...")
-                    summary_block = "\n\n----- SUMMARY OF CRITERIA COVERED -----\n\n"
-                    u_dict = {}
-                    for item in selected_pcs: # Format: "Unit - LO - PC"
-                        parts = item.split(' - ')
-                        if len(parts) >= 3:
-                            u_code = parts[0].strip()
-                            lo_num = parts[1].strip()
-                            pc_code = parts[2].split(':')[0].strip()
-                            u_dict.setdefault(u_code, {}).setdefault(lo_num, []).append(pc_code)
+                    ai_narrative = normalize_pc_mappings(ai_narrative)
+                    st.write("📊 Categorizing criteria and generating summary block...")
+                    sections = split_report_sections(ai_narrative)
+                    narrative_body = sections["narrative"]
+                    supported_pcs, unsupported_pcs = categorize_selected_pcs(selected_pcs, narrative_body)
 
-                    for u, lo_map in u_dict.items():
-                        lo_parts = [f"LO {lo}:{', '.join(pcs)}" for lo, pcs in lo_map.items()]
-                        summary_block += f"Unit {u} - {'; '.join(lo_parts)}\n"
-                    
+                    if mode_param == "evidence_only":
+                        unsupported_block = "\n\n----- UNSUPPORTED SELECTED CRITERIA -----\n\n"
+                        if unsupported_pcs:
+                            unsupported_block += "The following selected criteria were not supported by documented evidence in this session:\n"
+                            for pc_item in unsupported_pcs:
+                                parts = pc_item.split(' - ')
+                                if len(parts) >= 3:
+                                    u_code = parts[0].strip()
+                                    lo_num = parts[1].strip().replace("LO", "").strip()
+                                    pc_code = parts[2].split(':')[0].replace("PC", "").strip()
+                                    unsupported_block += f"- {u_code} - LO{lo_num}:PC {pc_code}\n"
+                                else:
+                                    unsupported_block += f"- {pc_item}\n"
+                        else:
+                            unsupported_block += "None. All selected criteria were directly supported by documented evidence.\n"
+
+                        summary_block = "\n\n----- SUMMARY OF PERFORMANCE CRITERIA -----\n\n"
+                        if supported_pcs:
+                            summary_block += "Supported Criteria:\n"
+                            summary_block += format_pc_summary(supported_pcs) + "\n"
+                        if unsupported_pcs:
+                            summary_block += "\nUnsupported Criteria (Not Evidenced in Session):\n"
+                            summary_block += format_pc_summary(unsupported_pcs) + "\n"
+
+                        full_report_text = narrative_body + unsupported_block + summary_block
+                        pcs_for_export_and_tracking = supported_pcs
+                    else:
+                        summary_block = "\n\n----- SUMMARY OF PERFORMANCE CRITERIA -----\n\n"
+                        summary_block += format_pc_summary(selected_pcs) + "\n"
+                        full_report_text = narrative_body + summary_block
+                        pcs_for_export_and_tracking = selected_pcs
+
                     # Consume platform credit/quota (BYOK is zero-cost).
                     if role != 'admin':
                         allowed, reason = db.consume_ai_credit(
@@ -339,16 +380,21 @@ Return a JSON array of the PC strings that are demonstrably evidenced in the not
                                 st.session_state.credits_balance -= 1
                             elif reason == "platform_quota":
                                 st.session_state.ai_quota_used = st.session_state.get("ai_quota_used", 0) + 1
-                    
-                    full_report_text = ai_narrative + summary_block
+
                     st.session_state['current_assessment_report'] = full_report_text
 
                     # Attempt Database Save
                     st.write("💾 Finalizing report and saving to Database...")
+                    active_units = list(dict.fromkeys([
+                        pc.split(' - ')[0].strip()
+                        for pc in (pcs_for_export_and_tracking or selected_pcs)
+                    ]))
+                    unit_codes_str = ", ".join(active_units)
+
                     success, result = db.insert_report(
                         student_name, 
                         trade_id, 
-                        ", ".join(u_dict.keys()),  
+                        unit_codes_str,  
                         full_report_text, 
                         assessment_date,
                         user_id 
@@ -360,13 +406,13 @@ Return a JSON array of the PC strings that are demonstrably evidenced in the not
                         # --- AUTO-TRACK PORTFOLIO PROGRESS (admin-only) ---
                         if role == 'admin':
                             report_id = result.get('id') if isinstance(result, dict) else None
-                            if report_id and selected_pcs:
+                            if report_id and pcs_for_export_and_tracking:
                                 st.write("🔄 Auto-tracking PC progress for student portfolio...")
                                 found, tracked_count, track_err = db.auto_track_portfolio_progress(
                                     student_name=student_name,
                                     trade_id=trade_id,
                                     trade_level_id=trade_level_id,
-                                    selected_pcs=selected_pcs,
+                                    selected_pcs=pcs_for_export_and_tracking,
                                     evidence_report_id=report_id,
                                     assessed_by=user_id
                                 )
@@ -376,6 +422,8 @@ Return a JSON array of the PC strings that are demonstrably evidenced in the not
                                     st.warning(f"No matching portfolio found for {student_name} in this trade. Progress was NOT tracked.")
                                     if track_err:
                                         st.error(track_err)
+                            elif not pcs_for_export_and_tracking:
+                                st.info("ℹ️ No supported PCs to track for student portfolio.")
                     else:
                         st.error(f"❌ DATABASE ERROR: {result}")
                         st.warning("Verify that the 'assessment_reports' table contains a 'created_by' column.")
@@ -389,7 +437,7 @@ Return a JSON array of the PC strings that are demonstrably evidenced in the not
                         assessor_name,
                         timeline=time_frame,
                         atmosphere=atmosphere,
-                        selected_pcs=selected_pcs
+                        selected_pcs=pcs_for_export_and_tracking
                     )
                     
                     c1, c2 = st.columns(2)

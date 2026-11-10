@@ -90,14 +90,176 @@ def _parse_single_mapping(inner_content):
     final_mapping = "; ".join(mapping_parts)
     return final_units, final_mapping
 
+SECTION_HEADER_REGEX = re.compile(
+    r'\n\s*-----\s*(UNSUPPORTED SELECTED CRITERIA|CRITERIA GUIDANCE|SUMMARY OF PERFORMANCE CRITERIA|SUMMARY OF CRITERIA COVERED)\s*-----',
+    flags=re.IGNORECASE
+)
+
+def split_report_sections(report_text):
+    """
+    Splits full report text into structured sections:
+    - narrative: Text before any recognized delimiter
+    - unsupported: Content under UNSUPPORTED SELECTED CRITERIA
+    - guidance: Content under CRITERIA GUIDANCE
+    - summary: Content under SUMMARY OF...
+    """
+    text = str(report_text or "")
+    matches = list(SECTION_HEADER_REGEX.finditer(text))
+    if not matches:
+        return {
+            "narrative": text.strip(),
+            "unsupported": "",
+            "guidance": "",
+            "summary": "",
+        }
+
+    narrative = text[:matches[0].start()].strip()
+    sections = {
+        "narrative": narrative,
+        "unsupported": "",
+        "guidance": "",
+        "summary": "",
+    }
+
+    for i, m in enumerate(matches):
+        sec_title = m.group(1).upper()
+        start_idx = m.end()
+        end_idx = matches[i + 1].start() if i + 1 < len(matches) else len(text)
+        content = text[start_idx:end_idx].strip()
+        if "UNSUPPORTED" in sec_title:
+            sections["unsupported"] = content
+        elif "GUIDANCE" in sec_title:
+            sections["guidance"] = content
+        elif "SUMMARY" in sec_title:
+            sections["summary"] = content
+
+    return sections
+
+def normalize_pc_mappings(text):
+    """
+    Standardize inline PC mapping formats to canonical (UnitCode - LO#:PC #.#).
+    Handles:
+    - Missing 'LO' prefix (e.g. '1:PC 1.2' -> 'LO1:PC 1.2')
+    - Spacing in 'LO #' (e.g. 'LO 1:PC 1.2' -> 'LO1:PC 1.2')
+    - Missing colon between LO# and PC (e.g. 'LO1 PC 1.2' -> 'LO1:PC 1.2')
+    - Spacing around colon (e.g. 'LO1 : PC 1.2' -> 'LO1:PC 1.2')
+    - Missing 'PC' prefix (e.g. 'LO1:1.2' -> 'LO1:PC 1.2')
+    - Missing space between PC and number (e.g. 'PC1.2' -> 'PC 1.2')
+    - Trailing punctuation inside parentheses (e.g. '(Unit - LO1:PC 1.2.)' -> '(Unit - LO1:PC 1.2).')
+    """
+    s = str(text or "")
+    # Fix trailing punctuation inside closing paren: (Unit - LO1:PC 1.1.) -> (Unit - LO1:PC 1.1).
+    s = re.sub(rf"(\({MAPPING_UNIT_CODE_PATTERN}\s*-[^)]*?)[.,;:]+(\))", r"\1\2.", s)
+    # Fix missing LO prefix: (Unit - 1:PC 1.1) -> (Unit - LO1:PC 1.1)
+    s = re.sub(rf"(\(\s*{MAPPING_UNIT_CODE_PATTERN}\s*-\s*)(\d+\s*:\s*PC\b)", r"\1LO\2", s, flags=re.IGNORECASE)
+    # Fix space in LO #: (Unit - LO 1:PC 1.1) -> (Unit - LO1:PC 1.1)
+    s = re.sub(rf"(\(\s*{MAPPING_UNIT_CODE_PATTERN}\s*-\s*LO)\s+(\d+)", r"\1\2", s, flags=re.IGNORECASE)
+    # Fix missing colon between LO# and PC: (Unit - LO1 PC 1.1) -> (Unit - LO1:PC 1.1)
+    s = re.sub(rf"(\(\s*{MAPPING_UNIT_CODE_PATTERN}\s*-\s*LO\d+)\s+(PC\b)", r"\1:\2", s, flags=re.IGNORECASE)
+    # Fix spacing around colon: (Unit - LO1 : PC 1.1) -> (Unit - LO1:PC 1.1)
+    s = re.sub(rf"(\(\s*{MAPPING_UNIT_CODE_PATTERN}\s*-\s*LO\d+)\s*:\s*(PC\b)", r"\1:\2", s, flags=re.IGNORECASE)
+    # Fix missing PC: (Unit - LO1:1.1) -> (Unit - LO1:PC 1.1)
+    s = re.sub(rf"(\(\s*{MAPPING_UNIT_CODE_PATTERN}\s*-\s*LO\d+\s*:\s*)(?!PC\b)(\d+(?:\.\d+)?)", r"\1PC \2", s, flags=re.IGNORECASE)
+    # Fix space between PC and number: PC1.1 -> PC 1.1
+    s = re.sub(rf"\bPC(\d+(?:\.\d+)?)", r"PC \1", s, flags=re.IGNORECASE)
+    return s
+
 def normalize_inline_mapping_lo_prefix(text):
-    """Ensure inline mappings always include the LO prefix."""
-    return re.sub(
-        rf'(\(\s*{MAPPING_UNIT_CODE_PATTERN}\s*-\s*)(\d+\s*:\s*PC\b)',
-        r'\1LO\2',
-        str(text),
-        flags=re.IGNORECASE,
-    )
+    """Ensure inline mappings always include the LO prefix and canonical format."""
+    return normalize_pc_mappings(text)
+
+def extract_inline_pc_mappings(text):
+    """
+    Extract all inline PC mappings from text.
+    Returns list of tuples: (unit_code, lo_num, pc_code)
+    Supports single or multiple mappings in one parenthetical block.
+    """
+    results = []
+    paren_blocks = re.findall(rf"\(\s*{MAPPING_UNIT_CODE_PATTERN}\s*-[^)]*\)", str(text or ""))
+    for block in paren_blocks:
+        content = block.strip("()")
+        segments = [s.strip() for s in content.split(";") if s.strip()]
+        current_unit = ""
+        current_lo = ""
+        for seg in segments:
+            if "-" in seg:
+                parts = seg.split("-", 1)
+                current_unit = parts[0].strip().upper()
+                rest = parts[1].strip()
+            else:
+                rest = seg
+            lo_match = re.search(r"LO\s*(\d+)", rest, flags=re.IGNORECASE)
+            if lo_match:
+                current_lo = lo_match.group(1)
+            pc_matches = re.findall(r"PC\s*(\d+(?:\.\d+)?)", rest, flags=re.IGNORECASE)
+            for pc in pc_matches:
+                results.append((current_unit, current_lo, pc.strip()))
+    return results
+
+def parse_pc_string(pc_str):
+    """
+    Parse a PC string into (unit_code, lo_num, pc_code, description).
+    Supports formats like 'AGR/AEM/L2/004 - 1 - 1.1: Work in line...' or 'AGR/AEM/L2/004 - LO1 - PC 1.1'.
+    """
+    parts = str(pc_str).split(" - ")
+    if len(parts) >= 3:
+        unit = parts[0].strip().upper()
+        lo = parts[1].strip().replace("LO", "").strip()
+        pc_part = parts[2].strip()
+        pc_code = pc_part.split(":")[0].replace("PC", "").strip()
+        desc = pc_part.split(":", 1)[1].strip() if ":" in pc_part else ""
+        return unit, lo, pc_code, desc
+    return "", "", "", ""
+
+def categorize_selected_pcs(selected_pcs, narrative_text):
+    """
+    Categorizes selected_pcs into (supported_pcs, unsupported_pcs)
+    based on which PCs are mapped inline in narrative_text.
+    """
+    mappings = extract_inline_pc_mappings(narrative_text)
+    mapped_keys = set()
+    for u, lo, pc in mappings:
+        mapped_keys.add((u, lo, pc))
+        u_num = get_unit_number(u)
+        mapped_keys.add((u_num, lo, pc))
+
+    supported = []
+    unsupported = []
+    for pc_str in (selected_pcs or []):
+        u, lo, pc, _ = parse_pc_string(pc_str)
+        if not u:
+            unsupported.append(pc_str)
+            continue
+        u_num = get_unit_number(u)
+        if (u, lo, pc) in mapped_keys or (u_num, lo, pc) in mapped_keys:
+            supported.append(pc_str)
+        else:
+            unsupported.append(pc_str)
+
+    return supported, unsupported
+
+def format_pc_summary(pc_list):
+    """
+    Formats a list of PC strings into a clean summary grouped by unit and LO,
+    WITHOUT labeling them as 'achieved'.
+    """
+    u_dict = {}
+    for item in pc_list:
+        u, lo, pc, _ = parse_pc_string(item)
+        if u and lo and pc:
+            u_dict.setdefault(u, {}).setdefault(lo, []).append(f"PC {pc}")
+        else:
+            parts = item.split(' - ')
+            if len(parts) >= 3:
+                u_code = parts[0].strip()
+                lo_num = parts[1].strip().replace("LO", "").strip()
+                pc_code = parts[2].split(':')[0].replace("PC", "").strip()
+                u_dict.setdefault(u_code, {}).setdefault(lo_num, []).append(f"PC {pc_code}")
+    lines = []
+    for u, lo_map in u_dict.items():
+        lo_parts = [f"LO {lo}:{', '.join(pcs)}" for lo, pcs in lo_map.items()]
+        lines.append(f"Unit {u} - {'; '.join(lo_parts)}")
+    return "\n".join(lines)
 
 def parse_report_chunks(text):
     """
@@ -240,8 +402,8 @@ def _create_official_nsq_template(doc, candidate_name, date, report_text, units_
     instr.italic = True
     instr.paragraph_format.space_after = Pt(10)
 
-    # Clean report text: Remove summary block and split into paragraphs
-    clean_report = report_text.split("----- SUMMARY OF CRITERIA COVERED -----")[0].strip()
+    # Clean report text: Strip any unsupported criteria, criteria guidance, or summary block
+    clean_report = split_report_sections(report_text)["narrative"]
 
     # Parse the clean report into chunks (sentence + mapping pairs)
     chunks = parse_report_chunks(clean_report)
@@ -388,6 +550,9 @@ def export_to_word(name, date, report_text, assessor_name, timeline="N/A", atmos
     """
     doc = Document()
     
+    clean_report = split_report_sections(report_text)["narrative"]
+    chunks = parse_report_chunks(clean_report)
+
     units_list = []
     criteria_list = []
 
@@ -400,14 +565,24 @@ def export_to_word(name, date, report_text, assessor_name, timeline="N/A", atmos
     elif isinstance(selected_pcs, str) and selected_pcs:
         units_list = [u.strip() for u in selected_pcs.split(',') if u.strip()]
 
-    units_summary = ", ".join(dict.fromkeys([get_unit_number(u) for u in units_list]))
+    # If chunks are present, prefer chunk-derived unit numbers so the header
+    # precisely reflects the evidenced activities in the document table.
+    if chunks:
+        chunk_units = [c['unit'] for c in chunks if c.get('unit')]
+        if chunk_units:
+            units_summary = ", ".join(dict.fromkeys(chunk_units))
+        else:
+            units_summary = ", ".join(dict.fromkeys([get_unit_number(u) for u in units_list]))
+    else:
+        units_summary = ", ".join(dict.fromkeys([get_unit_number(u) for u in units_list]))
+
     criteria_summary = "; ".join(criteria_list)
 
     _create_official_nsq_template(
         doc=doc,
         candidate_name=name,
         date=date,
-        report_text=report_text,
+        report_text=clean_report,
         units_summary=units_summary,
         criteria_summary=criteria_summary,
         evidence_type="observation"
