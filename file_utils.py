@@ -135,7 +135,28 @@ def split_report_sections(report_text):
 
     return sections
 
-def normalize_pc_mappings(text):
+def resolve_hierarchical_pc_code(unit, lo, pc, selected_pcs_dict):
+    """
+    Resolves truncated PC numbers (e.g. '1' or '2' under LO3)
+    to canonical hierarchical codes (e.g. '3.1' or '3.2') when present in selected_pcs.
+    """
+    key = (unit.upper(), str(lo).replace("LO", "").strip())
+    available = selected_pcs_dict.get(key, [])
+    if pc in available:
+        return pc
+    if "." not in pc:
+        candidate = f"{lo}.{pc}"
+        if candidate in available:
+            return candidate
+        try:
+            idx = int(pc) - 1
+            if 0 <= idx < len(available):
+                return available[idx]
+        except ValueError:
+            pass
+    return pc
+
+def normalize_pc_mappings(text, selected_pcs=None):
     """
     Standardize inline PC mapping formats to canonical (UnitCode - LO#:PC #.#).
     Handles:
@@ -146,6 +167,7 @@ def normalize_pc_mappings(text):
     - Missing 'PC' prefix (e.g. 'LO1:1.2' -> 'LO1:PC 1.2')
     - Missing space between PC and number (e.g. 'PC1.2' -> 'PC 1.2')
     - Trailing punctuation inside parentheses (e.g. '(Unit - LO1:PC 1.2.)' -> '(Unit - LO1:PC 1.2).')
+    - Hierarchical PC resolution when selected_pcs is provided (e.g. 'LO3:PC 1' -> 'LO3:PC 3.1').
     """
     s = str(text or "")
     # Fix trailing punctuation inside closing paren: (Unit - LO1:PC 1.1.) -> (Unit - LO1:PC 1.1).
@@ -162,11 +184,39 @@ def normalize_pc_mappings(text):
     s = re.sub(rf"(\(\s*{MAPPING_UNIT_CODE_PATTERN}\s*-\s*LO\d+\s*:\s*)(?!PC\b)(\d+(?:\.\d+)?)", r"\1PC \2", s, flags=re.IGNORECASE)
     # Fix space between PC and number: PC1.1 -> PC 1.1
     s = re.sub(rf"\bPC(\d+(?:\.\d+)?)", r"PC \1", s, flags=re.IGNORECASE)
+
+    if selected_pcs:
+        pcs_dict = {}
+        for item in selected_pcs:
+            parts = str(item).split(" - ")
+            if len(parts) >= 3:
+                u = parts[0].strip().upper()
+                lo = parts[1].strip().replace("LO", "").strip()
+                pc_code = parts[2].split(":")[0].replace("PC", "").strip()
+                pcs_dict.setdefault((u, lo), []).append(pc_code)
+
+        def replace_in_paren(match):
+            block_content = match.group(1)
+            def sub_replacer(sub_m):
+                u_code = sub_m.group(1).strip()
+                lo_num = sub_m.group(2).strip()
+                pc_num = sub_m.group(3).strip()
+                rest = sub_m.group(4) or ""
+                resolved = resolve_hierarchical_pc_code(u_code, lo_num, pc_num, pcs_dict)
+                return f"{u_code} - LO{lo_num}:PC {resolved}{rest}"
+            
+            sub_pattern = rf"({MAPPING_UNIT_CODE_PATTERN})\s*-\s*LO\s*(\d+)\s*:\s*PC\s*(\d+(?:\.\d+)?)([^;,)]*)"
+            new_content = re.sub(sub_pattern, sub_replacer, block_content, flags=re.IGNORECASE)
+            return f"({new_content})"
+
+        paren_pattern = rf"\(\s*({MAPPING_UNIT_CODE_PATTERN}\s*-[^)]*)\)"
+        s = re.sub(paren_pattern, replace_in_paren, s, flags=re.IGNORECASE)
+
     return s
 
-def normalize_inline_mapping_lo_prefix(text):
+def normalize_inline_mapping_lo_prefix(text, selected_pcs=None):
     """Ensure inline mappings always include the LO prefix and canonical format."""
-    return normalize_pc_mappings(text)
+    return normalize_pc_mappings(text, selected_pcs)
 
 def extract_inline_pc_mappings(text):
     """
@@ -215,8 +265,10 @@ def categorize_selected_pcs(selected_pcs, narrative_text):
     """
     Categorizes selected_pcs into (supported_pcs, unsupported_pcs)
     based on which PCs are mapped inline in narrative_text.
+    Automatically resolves truncated codes (e.g. LO3:PC 1 -> LO3:PC 3.1).
     """
-    mappings = extract_inline_pc_mappings(narrative_text)
+    normalized_narrative = normalize_pc_mappings(narrative_text, selected_pcs)
+    mappings = extract_inline_pc_mappings(normalized_narrative)
     mapped_keys = set()
     for u, lo, pc in mappings:
         mapped_keys.add((u, lo, pc))

@@ -8,7 +8,20 @@ witness statement flows from drifting apart over time.
 def build_dashboard_prompt(student_name, assessment_date, time_frame, atmosphere, trade_context, learning_moment, selected_pcs, mode="evidence_only"):
     unique_units = list(set([pc.split(" - ")[0] for pc in selected_pcs]))
     unit_header_info = "\n".join(unique_units)
-    detailed_criteria_text = "\n".join(selected_pcs)
+    
+    formatted_pcs_list = []
+    for item in selected_pcs:
+        parts = str(item).split(" - ")
+        if len(parts) >= 3:
+            u_code = parts[0].strip()
+            lo_num = parts[1].strip().replace("LO", "").strip()
+            pc_part = parts[2].strip()
+            pc_code = pc_part.split(":")[0].replace("PC", "").strip()
+            desc = pc_part.split(":", 1)[1].strip() if ":" in pc_part else ""
+            formatted_pcs_list.append(f"Tag: ({u_code} - LO{lo_num}:PC {pc_code}) | Criterion: {pc_code}: {desc}")
+        else:
+            formatted_pcs_list.append(str(item))
+    detailed_criteria_text = "\n".join(formatted_pcs_list)
     formatted_date = assessment_date.strftime("%B %d, %Y")
     candidate_first_name = student_name.strip().split()[0]
 
@@ -43,7 +56,7 @@ def build_dashboard_prompt(student_name, assessment_date, time_frame, atmosphere
 
                 ### CRITERIA INTEGRATION & MAPPING
                 14. **Reverse-Engineer the PC**: Look at the PC description and describe the minimum necessary action to prove that specific criteria. 
-                15. **Inline Mapping**: Place the mapping inline, immediately after the sentence that demonstrates the criteria. The format MUST BE EXACTLY: (UnitCode - LO#:PC #.#). Do NOT deviate from this format. Example: (ICT/SMC/004/L2 - LO3:PC 3.3). ALWAYS include the "LO" prefix (write LO2:PC 2.1, never 2:PC 2.1).
+                15. **Inline Mapping**: Place the mapping inline, immediately after the sentence that demonstrates the criteria. The format MUST BE EXACTLY: (UnitCode - LO#:PC #.#). Do NOT deviate from this format. Example: (ICT/SMC/004/L2 - LO3:PC 3.3). ALWAYS include the "LO" prefix (write LO2:PC 2.1, never 2:PC 2.1). You MUST copy the exact tag provided in parentheses without shortening or renumbering. If the tag is (UnitCode - LO3:PC 3.2), write exactly (UnitCode - LO3:PC 3.2); NEVER write LO3:PC 2 or PC 2.
                 16. **Exhaustive Usage**: You MUST use every PC provided in the user's list exactly once. Do not hallucinate or invent PC codes. Weave 2-3 PCs logically into every paragraph.
                 17. **No Sequential Listing**: Do NOT write the Performance Criteria in numeric order. Do NOT produce a linear list such as 1.2, 1.3, 1.4 ... 2.1, 2.2, 2.3 or group them strictly by unit or LO.
                 18. **Mixed Unit/LO Weaving**: Blend criteria from different units and LOs across paragraphs. Each paragraph should mix multiple PCs, and each paragraph must contain at least 2 PCs.
@@ -108,7 +121,7 @@ def build_dashboard_prompt(student_name, assessment_date, time_frame, atmosphere
 
                 ### CRITERIA INTEGRATION & INLINE MAPPING
                 20. **Map Only Evidenced Criteria**: Map ONLY those selected performance criteria that are directly and demonstrably supported by physical actions documented in the observation notes.
-                21. **Inline Mapping**: Place the mapping inline, immediately after the sentence that demonstrates the criteria. The format MUST BE EXACTLY: (UnitCode - LO#:PC #.#). Do NOT deviate from this format. Example: (ICT/SMC/004/L2 - LO3:PC 3.3). ALWAYS include the "LO" prefix (write LO2:PC 2.1, never 2:PC 2.1).
+                21. **Inline Mapping**: Place the mapping inline, immediately after the sentence that demonstrates the criteria. The format MUST BE EXACTLY: (UnitCode - LO#:PC #.#). Do NOT deviate from this format. Example: (ICT/SMC/004/L2 - LO3:PC 3.3). ALWAYS include the "LO" prefix (write LO2:PC 2.1, never 2:PC 2.1). You MUST copy the exact tag provided in parentheses without shortening or renumbering. If the tag is (UnitCode - LO3:PC 3.2), write exactly (UnitCode - LO3:PC 3.2); NEVER write LO3:PC 2 or PC 2.
                 22. **No Sequential Listing**: Do NOT write the Performance Criteria in numeric order or group them strictly by unit or LO.
 
                 ### UNSUPPORTED CRITERIA HANDLING

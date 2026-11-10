@@ -176,20 +176,28 @@ def main():
                                 pc_list.append(f"{unit_code} - {lo_id} - {pc}")
 
                     suggestion_prompt = f"""
-Given the following observation notes:
+Analyze the following observation notes against the available Performance Criteria:
+
+<observation_notes>
 {current_notes}
+</observation_notes>
 
-And the following available Performance Criteria:
+<available_performance_criteria>
 {chr(10).join(pc_list)}
+</available_performance_criteria>
 
-Return a JSON array of the PC strings that are demonstrably evidenced in the notes. Only include PCs where the notes clearly describe the action or outcome. Return ONLY the JSON array, nothing else.
+STRICT NSQ EVIDENCE MATCHING RULES:
+1. Return a JSON array containing ONLY the exact PC strings from the list above that are demonstrably evidenced by physical actions or specific technical interactions performed in the notes.
+2. Every matched PC MUST have a corresponding physical action, tool manipulation, or direct outcome documented in the notes.
+3. Do NOT match criteria based on assumptions, inferences, or unobserved theoretical knowledge.
+4. Return ONLY the valid JSON array of matching strings, nothing else.
 """
                     suggestion = validate_and_generate(
                         provider=provider,
                         model_name=target_model,
                         api_keys=keys,
                         prompt=suggestion_prompt,
-                        system_prompt="You are a PC matching engine. Return only valid JSON arrays."
+                        system_prompt="You are an NSQ Evidence Auditor. Return only a valid JSON array of verbatim PC strings supported by documented physical actions."
                     )
                     if isinstance(suggestion, str) and "API_ERROR" not in suggestion:
                         import json
@@ -332,7 +340,7 @@ Return a JSON array of the PC strings that are demonstrably evidenced in the not
                 if isinstance(ai_narrative, str) and "API_ERROR" in ai_narrative:
                     st.error(ai_narrative)
                 else:
-                    ai_narrative = normalize_pc_mappings(ai_narrative)
+                    ai_narrative = normalize_pc_mappings(ai_narrative, selected_pcs)
                     st.write("📊 Categorizing criteria and generating summary block...")
                     sections = split_report_sections(ai_narrative)
                     narrative_body = sections["narrative"]

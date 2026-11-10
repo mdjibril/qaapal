@@ -128,6 +128,32 @@ class FileUtilsParsingTest(unittest.TestCase):
         self.assertIn("LO1:PC 1.2", all_grid_text)
         self.assertNotIn("LO1:PC 1.1", all_grid_text)
 
+    def test_normalize_pc_mappings_resolves_truncated_ordinal_pc_codes(self):
+        sample = (
+            "Salmanu executed physical component checks on the network interface cards and inspected router ports for hardware degradation (ICT/CNT/007/L2 - LO3:PC 1). "
+            "He uploaded new operating system binary images to the switch flash memory to perform regular firmware updates (ICT/CNT/007/L2 - LO3:PC 2). "
+            "He downloaded and installed software patch packages across the core routing devices to maintain system integrity (ICT/CNT/007/L2 - LO3:PC 3.4)."
+        )
+        selected_pcs = [
+            "ICT/CNT/007/L2 - 3 - 3.1: Perform regular hardware inspections.",
+            "ICT/CNT/007/L2 - 3 - 3.2: Perform regular firmware updates.",
+            "ICT/CNT/007/L2 - 3 - 3.4: Conduct scheduled system updates and patches.",
+        ]
+
+        normalized = normalize_pc_mappings(sample, selected_pcs)
+        self.assertIn("(ICT/CNT/007/L2 - LO3:PC 3.1)", normalized)
+        self.assertIn("(ICT/CNT/007/L2 - LO3:PC 3.2)", normalized)
+        self.assertIn("(ICT/CNT/007/L2 - LO3:PC 3.4)", normalized)
+        self.assertNotIn("LO3:PC 1)", normalized)
+        self.assertNotIn("LO3:PC 2)", normalized)
+
+        supported, unsupported = categorize_selected_pcs(selected_pcs, sample)
+        self.assertEqual(len(supported), 3)
+        self.assertEqual(len(unsupported), 0)
+        self.assertIn(selected_pcs[0], supported)
+        self.assertIn(selected_pcs[1], supported)
+        self.assertIn(selected_pcs[2], supported)
+
 
 if __name__ == "__main__":
     unittest.main()
