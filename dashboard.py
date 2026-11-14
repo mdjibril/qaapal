@@ -3,6 +3,7 @@ import datetime
 import time
 from file_utils import (
     export_to_word,
+    export_oral_qa_to_word,
     normalize_inline_mapping_lo_prefix,
     normalize_pc_mappings,
     categorize_selected_pcs,
@@ -152,11 +153,44 @@ def main():
                         else:
                             st.error("Template name is required.")
 
-    st.markdown("#### Step 3: Unique Learning Moment")
+    st.markdown("#### Step 3: Observation Notes")
+
+    with st.expander("📋 Writing Effective Observation Notes — click to expand", expanded=False):
+        st.markdown("""
+**The Golden Rule:** Write *what the candidate physically did*, not *what they said or explained*.
+
+The AI maps observation notes to Performance Criteria using **physical evidence only**. Notes written as verbal explanations will produce fewer supported criteria.
+
+---
+
+**✅ USE — Physical action verbs:**
+
+| Formula | Example |
+|---------|---------|
+| `[Name] + [action verb] + [tool/component] + [outcome]` | *"Salmanu ran `show vlan brief` on SW1 and confirmed VLANs 10, 20 and 30 were active."* |
+| `[Name] + [CLI command] + [device] + [result]` | *"He typed `copy run start` on the router to save the running configuration."* |
+| `[Name] + [physical interaction] + [hardware] + [observation]` | *"She crimped the RJ45 connector and tested continuity with the cable tester — all 8 pins passed."* |
+
+**Good action verbs:** *executed, configured, ran, typed, connected, verified, adjusted, captured, inspected, measured, documented, deployed, installed, pinged, uploaded, downloaded, backed up, assigned, enabled, disabled, tested*
+
+---
+
+**❌ AVOID — These will NOT be counted as evidence:**
+
+| Phrase type | Example (avoid this) |
+|-------------|----------------------|
+| Explanations | *"He explained that VLANs are used for segmentation..."* |
+| Mentions | *"She mentioned that WPA2 is more secure than WEP..."* |
+| Verbal statements | *"He said following the OSI model is a good approach..."* |
+| Discussions | *"They discussed the importance of automated backups..."* |
+| Passive knowledge | *"He talked about how DHCP pools work..."* |
+
+**Simple test:** Can you *see* the candidate doing this action? If yes → write it. If it was only spoken → skip it or reframe as a physical demo (e.g., *"He demonstrated DHCP troubleshooting steps on the CLI by..."*).
+        """)
+
     st.info("""
-    **💡 Pro-Tip for Unique Reports:** Use the 'Observation Formula' for better AI results:
-    **[Action]** + **[Specific Tool/Component]** + **[Specific Result or Quote]**
-    *Example: 'Struggled with the RJ45 crimping tool at first but corrected the pin alignment manually after a second attempt.'*
+**💡 Quick Formula:** `[Name]` + **[action verb]** + `[specific tool/CLI/component]` + `[specific result]`
+*Example: "He ran `show ip interface brief` on R1 and verified all interfaces were up/up."*
     """)
 
     # --- ADMIN-ONLY: Evidence Matrix Auto-Mapper ---
@@ -212,17 +246,35 @@ STRICT NSQ EVIDENCE MATCHING RULES:
                         st.error(f"PC suggestion failed: {suggestion}")
 
     raw_learning_moment = st.text_area(
-        "Observation Notes", 
-        placeholder="What did this specific student do, say, or struggle with during this session?",
-        height=150,
-        help="This is the 'flavor' that makes this report different from the others. Even 1-2 sentences here will make the AI output much more realistic.",
+        "Observation Notes",
+        placeholder=(
+            "Describe physical actions only. Examples:\n"
+            "• 'He ran show vlan brief on SW1 and verified VLANs 10, 20, 30 were active.'\n"
+            "• 'She configured SSID LabNet with WPA2 on the wireless access point.'\n"
+            "• 'He executed copy run start on R1 to save the configuration.'\n\n"
+            "AVOID: 'He explained...', 'She mentioned...', 'He said...'"
+        ),
+        height=175,
+        help=(
+            "Write what the candidate physically did — CLI commands run, hardware touched, "
+            "tools used, configurations made, tests performed. "
+            "Avoid 'explained', 'mentioned', 'said' — verbal statements are not counted as evidence. "
+            "Formula: [Name] + [action verb] + [specific tool/CLI/component] + [measurable outcome]."
+        ),
         key="observation_notes_input"
     )
     learning_moment = sanitize_notes_input(raw_learning_moment, 2000)
 
-    # 3. Synchronize selected PCs from the fragment state
+    # 3. Synchronize selected PCs and their types from the fragment state
     selected_pcs = st.session_state.get('current_selected_pcs', [])
-    st.info(f"Selected: {len(selected_pcs)} Performance Criteria")
+    selected_pc_types = st.session_state.get('current_selected_pcs_types', {})
+    knowledge_pcs_count = sum(1 for pc in selected_pcs if selected_pc_types.get(pc) == "knowledge")
+    practical_pcs_count = len(selected_pcs) - knowledge_pcs_count
+
+    if knowledge_pcs_count > 0:
+        st.info(f"Selected: {len(selected_pcs)} Performance Criteria ({practical_pcs_count} Practical 🔧, {knowledge_pcs_count} Oral Q&A 📚)")
+    else:
+        st.info(f"Selected: {len(selected_pcs)} Performance Criteria")
 
     st.markdown("#### Step 4: Report Mode")
     report_mode = st.radio(
@@ -306,9 +358,16 @@ STRICT NSQ EVIDENCE MATCHING RULES:
                 
                 unique_units = list(set([pc.split(' - ')[0] for pc in selected_pcs]))
                 unit_header_info = "\n".join(unique_units)
-                detailed_criteria_text = "\n".join(selected_pcs)
                 formatted_date = assessment_date.strftime("%B %d, %Y")
                 candidate_first_name = student_name.strip().split()[0]
+
+                # Partition criteria by type (Practical vs Knowledge / Oral Q&A)
+                knowledge_pcs = [pc for pc in selected_pcs if selected_pc_types.get(pc) == "knowledge"]
+                practical_pcs = [pc for pc in selected_pcs if selected_pc_types.get(pc) != "knowledge"]
+
+                # Narrative criteria: if practical criteria exist, prompt AI to integrate practical only.
+                # If only knowledge criteria were selected, fallback to passing them so narrative still has context.
+                pcs_for_prompt = practical_pcs if practical_pcs else selected_pcs
 
                 trade_context = st.session_state.get("selected_trade_level_name") or st.session_state.get("selected_trade_name") or "the specific trade"
                 prompt_bundle = build_dashboard_prompt(
@@ -318,8 +377,9 @@ STRICT NSQ EVIDENCE MATCHING RULES:
                     atmosphere=atmosphere,
                     trade_context=trade_context,
                     learning_moment=learning_moment,
-                    selected_pcs=selected_pcs,
+                    selected_pcs=pcs_for_prompt,
                     mode=mode_param,
+                    knowledge_pcs=knowledge_pcs,
                 )
 
                 system_prompt = prompt_bundle["system_prompt"]
@@ -344,7 +404,9 @@ STRICT NSQ EVIDENCE MATCHING RULES:
                     st.write("📊 Categorizing criteria and generating summary block...")
                     sections = split_report_sections(ai_narrative)
                     narrative_body = sections["narrative"]
-                    supported_pcs, unsupported_pcs = categorize_selected_pcs(selected_pcs, narrative_body)
+
+                    # Only practical criteria are evaluated for physical evidence in narrative
+                    supported_practical_pcs, unsupported_pcs = categorize_selected_pcs(practical_pcs, narrative_body)
 
                     if mode_param == "evidence_only":
                         unsupported_block = "\n\n----- UNSUPPORTED SELECTED CRITERIA -----\n\n"
@@ -360,21 +422,30 @@ STRICT NSQ EVIDENCE MATCHING RULES:
                                 else:
                                     unsupported_block += f"- {pc_item}\n"
                         else:
-                            unsupported_block += "None. All selected criteria were directly supported by documented evidence.\n"
+                            unsupported_block += "None. All selected practical criteria were directly supported by documented evidence.\n"
 
                         summary_block = "\n\n----- SUMMARY OF PERFORMANCE CRITERIA -----\n\n"
-                        if supported_pcs:
-                            summary_block += "Supported Criteria:\n"
-                            summary_block += format_pc_summary(supported_pcs) + "\n"
+                        if supported_practical_pcs:
+                            summary_block += "Supported Criteria (Performance Evidence):\n"
+                            summary_block += format_pc_summary(supported_practical_pcs) + "\n"
+                        if knowledge_pcs:
+                            summary_block += "\nKnowledge-Based Criteria (Evidenced via Oral Q&A - Ref: ARF04A):\n"
+                            summary_block += format_pc_summary(knowledge_pcs) + "\n"
                         if unsupported_pcs:
                             summary_block += "\nUnsupported Criteria (Not Evidenced in Session):\n"
                             summary_block += format_pc_summary(unsupported_pcs) + "\n"
 
                         full_report_text = narrative_body + unsupported_block + summary_block
-                        pcs_for_export_and_tracking = supported_pcs
+                        # Both physically supported and Oral Q&A evidenced PCs count for export and portfolio tracking
+                        pcs_for_export_and_tracking = supported_practical_pcs + knowledge_pcs
                     else:
                         summary_block = "\n\n----- SUMMARY OF PERFORMANCE CRITERIA -----\n\n"
-                        summary_block += format_pc_summary(selected_pcs) + "\n"
+                        if practical_pcs:
+                            summary_block += "Practical Criteria (Observation Narrative):\n"
+                            summary_block += format_pc_summary(practical_pcs) + "\n"
+                        if knowledge_pcs:
+                            summary_block += "\nKnowledge-Based Criteria (Oral Q&A - Ref: ARF04A):\n"
+                            summary_block += format_pc_summary(knowledge_pcs) + "\n"
                         full_report_text = narrative_body + summary_block
                         pcs_for_export_and_tracking = selected_pcs
 
@@ -448,9 +519,23 @@ STRICT NSQ EVIDENCE MATCHING RULES:
                         selected_pcs=pcs_for_export_and_tracking
                     )
                     
-                    c1, c2 = st.columns(2)
-                    with c1: st.download_button("📥 Word (.docx)", data=doc_bytes, file_name=f"NSQ_{student_name}.docx")
-                    with c2: st.download_button("Download Text (.txt)", full_report_text, file_name=f"{student_name}.txt")
+                    if knowledge_pcs:
+                        c1, c2, c3 = st.columns(3)
+                        with c1: st.download_button("📥 Word (.docx)", data=doc_bytes, file_name=f"NSQ_{student_name}.docx")
+                        with c2: st.download_button("Download Text (.txt)", full_report_text, file_name=f"{student_name}.txt")
+                        with c3:
+                            oral_qa_bytes = export_oral_qa_to_word(
+                                candidate_name=student_name,
+                                assessor_name=assessor_name,
+                                date_str=formatted_date,
+                                knowledge_pcs=knowledge_pcs,
+                                units_str=unit_codes_str
+                            )
+                            st.download_button("📋 Oral Q&A (.docx)", data=oral_qa_bytes, file_name=f"ARF04A_Oral_QA_{student_name}.docx")
+                    else:
+                        c1, c2 = st.columns(2)
+                        with c1: st.download_button("📥 Word (.docx)", data=doc_bytes, file_name=f"NSQ_{student_name}.docx")
+                        with c2: st.download_button("Download Text (.txt)", full_report_text, file_name=f"{student_name}.txt")
 
     st.caption("⚠️ **Disclaimer:** AI can make mistakes. Please verify that the generated report accurately reflects your field observation notes.")
     if st.session_state.get('current_assessment_report'):

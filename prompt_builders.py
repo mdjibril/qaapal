@@ -5,7 +5,7 @@ witness statement flows from drifting apart over time.
 """
 
 
-def build_dashboard_prompt(student_name, assessment_date, time_frame, atmosphere, trade_context, learning_moment, selected_pcs, mode="evidence_only"):
+def build_dashboard_prompt(student_name, assessment_date, time_frame, atmosphere, trade_context, learning_moment, selected_pcs, mode="evidence_only", knowledge_pcs=None):
     unique_units = list(set([pc.split(" - ")[0] for pc in selected_pcs]))
     unit_header_info = "\n".join(unique_units)
     
@@ -24,6 +24,27 @@ def build_dashboard_prompt(student_name, assessment_date, time_frame, atmosphere
     detailed_criteria_text = "\n".join(formatted_pcs_list)
     formatted_date = assessment_date.strftime("%B %d, %Y")
     candidate_first_name = student_name.strip().split()[0]
+
+    oral_qa_instruction_rule = ""
+    oral_qa_user_instruction = ""
+    if knowledge_pcs:
+        oral_qa_instruction_rule = f"""
+                ### ORAL QUESTIONING & KNOWLEDGE-BASED CRITERIA (REF: ARF04A)
+                - Certain criteria for this assessment were evaluated via Oral Questioning rather than physical practical demonstration.
+                - Do NOT map these knowledge criteria inline in the physical observation narrative, and do NOT list them as unsupported.
+                - IMMEDIATELY BEFORE the final closing sentence (the conclusion timestamp), insert a single distinct paragraph stating that knowledge-based criteria were assessed through oral questioning and recorded on the accompanying Oral Questions & Answers form (Ref: ARF04A).
+                - Paraphrase this naturally. Do not write the exact same sentence every time. For example:
+                  * "The candidate was assessed on relevant knowledge-based criteria through oral questioning, with all responses documented on the accompanying Oral Questions & Answers record (Ref: ARF04A) attached to this observation report."
+                  * "In addition to practical tasks, {candidate_first_name} answered theoretical questions to demonstrate underlying understanding. These responses have been formally recorded on the attached Oral Questions & Answers record (Ref: ARF04A)."
+                  * "Knowledge-based performance criteria were evaluated via oral questioning; the learner's responses are recorded in full on the accompanying Oral Q&A Form (Ref: ARF04A) attached herewith."
+                - Do NOT list the individual PC codes or descriptions inside this oral Q&A paragraph; just reference the attached ARF04A record.
+"""
+        oral_qa_user_instruction = f"""
+                <knowledge_criteria_notice>
+                {len(knowledge_pcs)} criterion/criteria were assessed via Oral Questioning.
+                Include a naturally phrased paragraph referencing the attached Oral Questions & Answers record (Ref: ARF04A) immediately before the closing timestamp.
+                </knowledge_criteria_notice>
+"""
 
     if mode == "criteria_guidance":
         system_prompt = f"""You are a Field Auditor recording a Technical Log for the NSQ framework. Your goal is to write strict, objective, and audit-ready process-documentation that proves competence without relying on storytelling or assumptions.
@@ -59,7 +80,7 @@ def build_dashboard_prompt(student_name, assessment_date, time_frame, atmosphere
                 15. **Inline Mapping**: Place the mapping inline, immediately after the sentence that demonstrates the criteria. The format MUST BE EXACTLY: (UnitCode - LO#:PC #.#). Do NOT deviate from this format. Example: (ICT/SMC/004/L2 - LO3:PC 3.3). ALWAYS include the "LO" prefix (write LO2:PC 2.1, never 2:PC 2.1). You MUST copy the exact tag provided in parentheses without shortening or renumbering. If the tag is (UnitCode - LO3:PC 3.2), write exactly (UnitCode - LO3:PC 3.2); NEVER write LO3:PC 2 or PC 2.
                 16. **Exhaustive Usage**: You MUST use every PC provided in the user's list exactly once. Do not hallucinate or invent PC codes. Weave 2-3 PCs logically into every paragraph.
                 17. **No Sequential Listing**: Do NOT write the Performance Criteria in numeric order. Do NOT produce a linear list such as 1.2, 1.3, 1.4 ... 2.1, 2.2, 2.3 or group them strictly by unit or LO.
-                18. **Mixed Unit/LO Weaving**: Blend criteria from different units and LOs across paragraphs. Each paragraph should mix multiple PCs, and each paragraph must contain at least 2 PCs.
+                18. **Mixed Unit/LO Weaving**: Blend criteria from different units and LOs across paragraphs. Each paragraph should mix multiple PCs, and each paragraph must contain at least 2 PCs.{oral_qa_instruction_rule}
                 </strict_rules>"""
 
         user_prompt = f"""Write the NSQ assessment report for {student_name}.
@@ -79,7 +100,7 @@ def build_dashboard_prompt(student_name, assessment_date, time_frame, atmosphere
                 <performance_criteria_to_integrate>
                 {detailed_criteria_text}
                 </performance_criteria_to_integrate>
-
+{oral_qa_user_instruction}
                 Ensure every single PC listed above is integrated into the narrative exactly once."""
     else:
         system_prompt = f"""You are a Field Auditor recording a Technical Log for the NSQ framework. Your goal is to write strict, objective, and audit-ready process-documentation that proves competence strictly from observed evidence without relying on storytelling, extrapolation, or unobserved assumptions.
@@ -122,8 +143,7 @@ def build_dashboard_prompt(student_name, assessment_date, time_frame, atmosphere
                 ### CRITERIA INTEGRATION & INLINE MAPPING
                 20. **Map Only Evidenced Criteria**: Map ONLY those selected performance criteria that are directly and demonstrably supported by physical actions documented in the observation notes.
                 21. **Inline Mapping**: Place the mapping inline, immediately after the sentence that demonstrates the criteria. The format MUST BE EXACTLY: (UnitCode - LO#:PC #.#). Do NOT deviate from this format. Example: (ICT/SMC/004/L2 - LO3:PC 3.3). ALWAYS include the "LO" prefix (write LO2:PC 2.1, never 2:PC 2.1). You MUST copy the exact tag provided in parentheses without shortening or renumbering. If the tag is (UnitCode - LO3:PC 3.2), write exactly (UnitCode - LO3:PC 3.2); NEVER write LO3:PC 2 or PC 2.
-                22. **No Sequential Listing**: Do NOT write the Performance Criteria in numeric order or group them strictly by unit or LO.
-
+                22. **No Sequential Listing**: Do NOT write the Performance Criteria in numeric order or group them strictly by unit or LO.{oral_qa_instruction_rule}
                 ### UNSUPPORTED CRITERIA HANDLING
                 23. **List Unsupported PCs Separately**: If any selected PCs from `<performance_criteria_to_integrate>` are not directly supported by the documented observation notes, DO NOT map them in the narrative. Instead, at the very end of your response, after the narrative, list all unsupported criteria under the exact section header:
                 ----- UNSUPPORTED SELECTED CRITERIA -----
@@ -147,7 +167,7 @@ def build_dashboard_prompt(student_name, assessment_date, time_frame, atmosphere
                 <performance_criteria_to_integrate>
                 {detailed_criteria_text}
                 </performance_criteria_to_integrate>
-
+{oral_qa_user_instruction}
                 Base the narrative solely on what the candidate physically did in the observation notes.
                 Map ONLY the criteria directly supported by documented actions.
                 List any unsupported selected criteria separately under '----- UNSUPPORTED SELECTED CRITERIA -----' by code only, without describing them as completed."""

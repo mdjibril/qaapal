@@ -222,6 +222,34 @@ class StatementPromptRulesTest(unittest.TestCase):
         self.assertNotIn("Weave 2-3 PCs logically into every paragraph.", system_prompt)
         self.assertIn("Performance Criteria to cover:", user_prompt)
 
+    def test_dashboard_prompt_with_knowledge_pcs(self):
+        selected_pcs = [
+            "ICT/CNT/007/L2 - 3 - 3.1: Perform physical checks on network hardware.",
+            "ICT/CNT/007/L2 - 3 - 3.2: Perform regular firmware updates.",
+        ]
+        knowledge_pcs = [
+            "ICT/CNT/007/L2 - 3 - 3.4: Describe methods for network fault diagnosis.",
+        ]
+        prompt_bundle = build_dashboard_prompt(
+            student_name="Salmanu Kabir",
+            assessment_date=datetime.date(2026, 7, 21),
+            time_frame="9:00AM - 12:00PM",
+            atmosphere="server room with rack ventilation",
+            trade_context="ICT/CNT/L2",
+            learning_moment="Salmanu inspected NIC interfaces and ran ping tests.",
+            selected_pcs=selected_pcs,
+            mode="evidence_only",
+            knowledge_pcs=knowledge_pcs,
+        )
+
+        system_prompt = prompt_bundle["system_prompt"]
+        user_prompt = prompt_bundle["user_prompt"]
+
+        self.assertIn("### ORAL QUESTIONING & KNOWLEDGE-BASED CRITERIA (REF: ARF04A)", system_prompt)
+        self.assertIn("Ref: ARF04A", system_prompt)
+        self.assertIn("<knowledge_criteria_notice>", user_prompt)
+        self.assertIn("assessed via Oral Questioning", user_prompt)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -857,3 +857,196 @@ def create_zip_from_reports(reports, table_type):
             zipf.writestr(filename, doc_bytes)
             
     return bio.getvalue()
+
+
+def export_oral_qa_to_word(candidate_name, assessor_name, date_str, knowledge_pcs, units_str="", counter_signing_assessor=""):
+    """
+    Generates a Word (.docx) document modeled on Ref: ARF04A Oral Question and Answer Form.
+    Each question row includes the specific [Unit, LO, PC Number] prefix.
+    """
+    from docx.shared import RGBColor
+
+    doc = Document()
+
+    for section in doc.sections:
+        section.top_margin = Inches(0.8)
+        section.bottom_margin = Inches(0.8)
+        section.left_margin = Inches(0.8)
+        section.right_margin = Inches(0.8)
+
+    # Title & Reference Header
+    ref_p = doc.add_paragraph()
+    ref_p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    run_ref = ref_p.add_run("Ref: ARF04A")
+    run_ref.font.name = "Calibri"
+    run_ref.font.size = Pt(9)
+    run_ref.font.bold = True
+
+    title_p = doc.add_paragraph()
+    title_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run_title = title_p.add_run("Oral Question and Answer Form")
+    run_title.font.name = "Calibri"
+    run_title.font.size = Pt(16)
+    run_title.font.bold = True
+
+    # Candidate / Assessor Info Table
+    info_table = doc.add_table(rows=4, cols=2)
+    info_table.autofit = False
+    col_widths = [Inches(2.5), Inches(4.5)]
+    for row in info_table.rows:
+        for idx, width in enumerate(col_widths):
+            row.cells[idx].width = width
+
+    info_rows = [
+        ("Candidate's Name", candidate_name or ""),
+        ("Trainee Assessor's Name", assessor_name or ""),
+        ("Counter Signing Assessor", counter_signing_assessor or ""),
+        ("Units and Elements counter checked", units_str or ""),
+    ]
+
+    for i, (label, val) in enumerate(info_rows):
+        c0 = info_table.cell(i, 0)
+        c1 = info_table.cell(i, 1)
+
+        p0 = c0.paragraphs[0]
+        r0 = p0.add_run(label)
+        r0.font.name = "Calibri"
+        r0.font.size = Pt(10)
+        r0.font.bold = True
+
+        p1 = c1.paragraphs[0]
+        r1 = p1.add_run(val)
+        r1.font.name = "Calibri"
+        r1.font.size = Pt(10)
+
+        set_cell_border(c0, top={"val": "single", "sz": "4", "color": "BFBFBF"},
+                            bottom={"val": "single", "sz": "4", "color": "BFBFBF"},
+                            left={"val": "single", "sz": "4", "color": "BFBFBF"},
+                            right={"val": "single", "sz": "4", "color": "BFBFBF"})
+        set_cell_border(c1, top={"val": "single", "sz": "4", "color": "BFBFBF"},
+                            bottom={"val": "single", "sz": "4", "color": "BFBFBF"},
+                            left={"val": "single", "sz": "4", "color": "BFBFBF"},
+                            right={"val": "single", "sz": "4", "color": "BFBFBF"})
+        set_cell_background(c0, "F2F2F2")
+
+    doc.add_paragraph()  # Spacing
+
+    # Questions & Answers Table
+    qa_table = doc.add_table(rows=1, cols=2)
+    qa_table.autofit = False
+    qa_widths = [Inches(3.5), Inches(3.5)]
+    for idx, width in enumerate(qa_widths):
+        qa_table.rows[0].cells[idx].width = width
+
+    # Table Header
+    hdr_cells = qa_table.rows[0].cells
+    hdr_titles = ["Questions", "Answer"]
+    for idx, title in enumerate(hdr_titles):
+        p = hdr_cells[idx].paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        r = p.add_run(title)
+        r.font.name = "Calibri"
+        r.font.size = Pt(11)
+        r.font.bold = True
+        set_cell_background(hdr_cells[idx], "1F4E79")
+        r.font.color.rgb = RGBColor(255, 255, 255)
+        set_cell_border(hdr_cells[idx], top={"val": "single", "sz": "6", "color": "1F4E79"},
+                                        bottom={"val": "single", "sz": "6", "color": "1F4E79"},
+                                        left={"val": "single", "sz": "6", "color": "1F4E79"},
+                                        right={"val": "single", "sz": "6", "color": "1F4E79"})
+
+    # Populate question rows for knowledge PCs
+    pcs_to_render = knowledge_pcs or []
+    render_items = pcs_to_render if pcs_to_render else [""]
+
+    for pc_item in render_items:
+        row = qa_table.add_row()
+        for idx, width in enumerate(qa_widths):
+            row.cells[idx].width = width
+            set_cell_border(row.cells[idx],
+                            top={"val": "single", "sz": "4", "color": "BFBFBF"},
+                            bottom={"val": "single", "sz": "4", "color": "BFBFBF"},
+                            left={"val": "single", "sz": "4", "color": "BFBFBF"},
+                            right={"val": "single", "sz": "4", "color": "BFBFBF"})
+
+        q_cell = row.cells[0]
+        q_p = q_cell.paragraphs[0]
+
+        if pc_item:
+            parts = str(pc_item).split(" - ")
+            if len(parts) >= 3:
+                u_code = parts[0].strip()
+                lo_num = parts[1].strip().replace("LO", "").strip()
+                pc_part = parts[2].strip()
+                pc_code = pc_part.split(":")[0].replace("PC", "").strip()
+                desc = pc_part.split(":", 1)[1].strip() if ":" in pc_part else pc_part
+                prefix_label = f"[{u_code} - LO{lo_num}:PC {pc_code}]"
+            else:
+                prefix_label = f"[{pc_item}]"
+                desc = ""
+
+            r_pref = q_p.add_run(f"{prefix_label}\n")
+            r_pref.font.name = "Calibri"
+            r_pref.font.size = Pt(10)
+            r_pref.font.bold = True
+
+            question_text = f"Explain the principles, methodology, and key considerations for: {desc}" if desc else "Describe the process and technical requirements."
+            r_desc = q_p.add_run(question_text)
+            r_desc.font.name = "Calibri"
+            r_desc.font.size = Pt(9.5)
+        else:
+            r_blank = q_p.add_run("Describe and explain:")
+            r_blank.font.name = "Calibri"
+            r_blank.font.size = Pt(9.5)
+
+        # Empty paragraph in Answer column with space for learner response
+        ans_cell = row.cells[1]
+        ans_p = ans_cell.paragraphs[0]
+        ans_p.add_run("\n\n\n\n")
+
+    # Important Note Callout
+    doc.add_paragraph()
+    note_p = doc.add_paragraph()
+    r_note_lbl = note_p.add_run("Note:\n")
+    r_note_lbl.font.name = "Calibri"
+    r_note_lbl.font.size = Pt(9.5)
+    r_note_lbl.font.bold = True
+    r_note_txt = note_p.add_run("Please avoid using close or leading questions i.e. questions that will generate Yes and No answer.")
+    r_note_txt.font.name = "Calibri"
+    r_note_txt.font.size = Pt(9)
+    r_note_txt.font.italic = True
+
+    # Sign-off Table
+    doc.add_paragraph()
+    sign_table = doc.add_table(rows=3, cols=2)
+    sign_table.autofit = False
+    for row in sign_table.rows:
+        row.cells[0].width = Inches(4.5)
+        row.cells[1].width = Inches(2.5)
+
+    sign_rows = [
+        "Learner's Signature: _______________________",
+        "Assessor's Signature: ______________________",
+        "IQAM's Signature: _________________________",
+    ]
+
+    for idx, label in enumerate(sign_rows):
+        c0 = sign_table.cell(idx, 0)
+        c1 = sign_table.cell(idx, 1)
+
+        p0 = c0.paragraphs[0]
+        r0 = p0.add_run(label)
+        r0.font.name = "Calibri"
+        r0.font.size = Pt(9.5)
+
+        p1 = c1.paragraphs[0]
+        r1 = p1.add_run(f"Date: {date_str or '________________'}")
+        r1.font.name = "Calibri"
+        r1.font.size = Pt(9.5)
+
+        set_cell_border(c0, top={"val": "nil"}, bottom={"val": "nil"}, left={"val": "nil"}, right={"val": "nil"})
+        set_cell_border(c1, top={"val": "nil"}, bottom={"val": "nil"}, left={"val": "nil"}, right={"val": "nil"})
+
+    bio = BytesIO()
+    doc.save(bio)
+    return bio.getvalue()

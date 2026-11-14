@@ -154,6 +154,32 @@ class FileUtilsParsingTest(unittest.TestCase):
         self.assertIn(selected_pcs[1], supported)
         self.assertIn(selected_pcs[2], supported)
 
+    def test_export_oral_qa_to_word_generates_valid_arf04a_docx(self):
+        from file_utils import export_oral_qa_to_word
+        knowledge_pcs = [
+            "ICT/CNT/007/L2 - 3 - 3.4: Describe methods for network fault diagnosis.",
+            "ICT/CNT/006/L2 - 2 - 2.3: Explain the function of VLAN segmentation.",
+        ]
+        doc_bytes = export_oral_qa_to_word(
+            candidate_name="Salmanu Kabir",
+            assessor_name="Assessor Jibril",
+            date_str="July 21, 2026",
+            knowledge_pcs=knowledge_pcs,
+            units_str="ICT/CNT/007/L2, ICT/CNT/006/L2"
+        )
+        self.assertIsInstance(doc_bytes, bytes)
+        self.assertGreater(len(doc_bytes), 1000)
+
+        doc = Document(BytesIO(doc_bytes))
+        full_text = " ".join([p.text for p in doc.paragraphs] + [cell.text for t in doc.tables for r in t.rows for cell in r.cells])
+        self.assertIn("Ref: ARF04A", full_text)
+        self.assertIn("Oral Question and Answer Form", full_text)
+        self.assertIn("Salmanu Kabir", full_text)
+        self.assertIn("Assessor Jibril", full_text)
+        self.assertIn("ICT/CNT/007/L2 - LO3:PC 3.4", full_text)
+        self.assertIn("ICT/CNT/006/L2 - LO2:PC 2.3", full_text)
+        self.assertIn("avoid using close or leading questions", full_text)
+
 
 if __name__ == "__main__":
     unittest.main()
