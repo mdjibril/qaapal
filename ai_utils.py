@@ -1,4 +1,5 @@
 import json
+import time
 from google import genai
 import requests
 from auth_utils import get_secret
@@ -77,9 +78,28 @@ def validate_and_generate(provider, model_name, api_keys, prompt=None, system_pr
                 "model": model_name,
                 "messages": messages
             }
-            response = requests.post("https://openrouter.ai/api/v1/chat/completions", headers=headers, data=json.dumps(data), timeout=60)
-            if response.status_code == 200:
+
+            max_attempts = 3
+            retry_delays = [2, 5]
+            response = None
+            for attempt in range(max_attempts):
+                try:
+                    response = requests.post(
+                        "https://openrouter.ai/api/v1/chat/completions",
+                        headers=headers,
+                        data=json.dumps(data),
+                        timeout=(10, 180),
+                    )
+                    break
+                except requests.exceptions.ReadTimeout:
+                    if attempt < max_attempts - 1:
+                        time.sleep(retry_delays[attempt])
+                        continue
+                    break
+
+            if response is not None and response.status_code == 200:
                 return response.json()['choices'][0]['message']['content'] if prompt else f"✅ Connected: {model_name}"
+
             if prompt and allow_fallback:
                 gemini_key_raw = get_secret(["INTERNAL_AI_KEY"], "INTERNAL_AI_KEY")
                 if gemini_key_raw:
@@ -87,7 +107,10 @@ def validate_and_generate(provider, model_name, api_keys, prompt=None, system_pr
                     gemini_model = "gemini-3.5-flash"
                     st.toast(f"🔄 OpenRouter failed. Attempting Gemini ({gemini_model}) fallback...", icon="⚠️")
                     return validate_and_generate("Gemini", gemini_model, gemini_keys, prompt, system_prompt, allow_fallback=False)
-            return f"API_ERROR: {response.status_code} - {response.text}"
+
+            if response is not None:
+                return f"API_ERROR: {response.status_code} - {response.text}"
+            return "API_ERROR: OpenRouter request timed out after multiple attempts."
 
     except Exception as e:
         return f"API_ERROR: {str(e)}"

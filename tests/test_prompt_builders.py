@@ -146,7 +146,9 @@ class StatementPromptRulesTest(unittest.TestCase):
 
         self.assertNotIn("Generate exactly 7 to 8 dense, technical paragraphs.", system_prompt)
         self.assertNotIn("Weave 2-3 PCs logically into every paragraph.", system_prompt)
-        self.assertIn("Performance Criteria to cover:", user_prompt)
+        self.assertIn("<performance_criteria_to_integrate>", user_prompt)
+        self.assertIn("Units:", user_prompt)
+        self.assertIn("Ensure every single PC listed above is integrated into the narrative exactly once.", user_prompt)
 
 
 if __name__ == "__main__":
