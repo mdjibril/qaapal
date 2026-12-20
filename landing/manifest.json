@@ -4,8 +4,8 @@
   "description": "AI-Powered NSQ Assessment Reports",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#5046e6",
+  "background_color": "#f4f6f8",
+  "theme_color": "#1c4fd6",
   "icons": [
     {
       "src": "icon-192x192.png",

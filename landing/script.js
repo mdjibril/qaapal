@@ -16,6 +16,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     el.textContent = 'Go to Dashboard';
                     el.href = 'https://app.nsqassessment.com.ng/';
                 });
+                document.querySelectorAll('[data-auth="login"]').forEach(el => {
+                    el.style.display = 'none';
+                });
             }
         } catch (e) {
             // Network error or Supabase unreachable — leave signup buttons as default
@@ -70,21 +73,24 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ----------------------------------------------------
-    // 2. Credit Pack Savings Calculator
+    // 2. Savings Calculator (time + money)
     // ----------------------------------------------------
     const reportsSlider = document.getElementById('reports-slider');
     const reportsValue = document.getElementById('reports-value');
     const traditionalCostEl = document.getElementById('cost-traditional');
     const byokCostEl = document.getElementById('cost-byok');
     const savingsEl = document.getElementById('savings-value');
+    const packCostEl = document.getElementById('pack-cost');
 
     const calculateSavings = () => {
         if (!reportsSlider) return;
         const reportsCount = parseInt(reportsSlider.value, 10);
         reportsValue.textContent = reportsCount;
 
-        // Traditional SaaS model cost: ₦1,000 per report generation
-        const traditionalCost = reportsCount * 1000;
+        // Manual drafting estimate: ~2 hours per report. NSQAssessment: ~3 minutes.
+        const manualHours = reportsCount * 2;
+        const nsqHours = reportsCount * 0.05;
+        const savedHours = manualHours - nsqHours;
 
         // Credit pack pricing tiers (never expire, stack with weekly free reports).
         const PACKS = [
@@ -93,8 +99,7 @@ document.addEventListener('DOMContentLoaded', () => {
             { reports: 20, price: 1000 }
         ];
 
-        // Find the minimum cost using whole packs to cover the report count
-        // (a simple exhaustive search is cheap enough for these three tiers).
+        // Minimum cost using whole packs to cover the report count.
         let creditPackCost = Infinity;
         for (let a = 0; a <= Math.ceil(reportsCount / 400) + 1; a++) {
             for (let b = 0; b <= Math.ceil(reportsCount / 150) + 1; b++) {
@@ -106,11 +111,10 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        const savings = Math.max(0, traditionalCost - creditPackCost);
-
-        traditionalCostEl.textContent = `₦${traditionalCost.toLocaleString()}`;
-        byokCostEl.textContent = `₦${creditPackCost.toLocaleString()}`;
-        savingsEl.textContent = `₦${savings.toLocaleString()}`;
+        traditionalCostEl.textContent = `${manualHours} hrs`;
+        byokCostEl.textContent = nsqHours < 1 ? '< 1 hr' : `≈ ${Math.round(nsqHours)} hrs`;
+        savingsEl.textContent = `≈ ${Math.round(savedHours)} hrs`;
+        if (packCostEl) packCostEl.textContent = `₦${creditPackCost.toLocaleString()}`;
     };
 
     if (reportsSlider) {
