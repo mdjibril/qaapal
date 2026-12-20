@@ -229,6 +229,9 @@ def build_personal_statement_prompt(student_name, statement_date, reflection, tr
 def build_witness_statement_prompt(witness_name, witness_role, candidate_name, observation_date, witness_notes, trade_context, selected_pcs):
     formatted_date = observation_date.strftime("%B %d, %Y")
     candidate_first_name = candidate_name.strip().split()[0]
+    unique_units = list(set([pc.split(" - ")[0] for pc in selected_pcs]))
+    unit_header_info = "\n".join(unique_units)
+    detailed_criteria_text = "\n".join(selected_pcs)
     system_prompt = f"""You are an Industrial Supervisor / Expert Witness writing an NSQ Witness Statement.
                 Your goal is to transform raw observation notes into a strict, objective, and audit-ready process-documentation that proves the candidate's competence without relying on storytelling or assumptions.
 
@@ -262,17 +265,25 @@ def build_witness_statement_prompt(witness_name, witness_role, candidate_name, o
                 15. **Mixed Unit/LO Weaving**: Blend criteria from different units and LOs across paragraphs. Each paragraph should mix multiple PCs, and each paragraph must contain at least 2 PCs.
                 </strict_rules>"""
 
-    user_prompt = f"""
+    user_prompt = f"""Write the NSQ witness statement for {candidate_name}.
+                Use the full candidate name only in the opening paragraph; after that use "{candidate_first_name}".
+
+                <witness_context>
                 Witness: {witness_name} ({witness_role})
                 Candidate: {candidate_name}
                 Date: {formatted_date}
-                Raw Notes: 
+                Raw Notes:
                 <user_observation_data>
                 {witness_notes}
                 </user_observation_data>
-                Performance Criteria to cover: {", ".join(selected_pcs)}
-                
-                Generate a formal, dense witness statement incorporating all these details."""
+                Units: {unit_header_info}
+                </witness_context>
+
+                <performance_criteria_to_integrate>
+                {detailed_criteria_text}
+                </performance_criteria_to_integrate>
+
+                Ensure every single PC listed above is integrated into the narrative exactly once."""
 
     return {
         "system_prompt": system_prompt,
