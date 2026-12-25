@@ -103,19 +103,19 @@ class DashboardPromptRulesTest(unittest.TestCase):
             "13. Prioritize trade-specific nouns for AGR/AEM/L2",
             "14. Every paragraph MUST contain at least two technical terms specific to the trade being assessed.",
             "15. **The Timeline**",
-            "16. **Chronology**: Strictly maintain the chronological sequence of events as recorded in the observation notes. Combine PCs only when the documented evidence naturally supports them together.",
+            "16. **Full Chronological Coverage**: Walk through the ENTIRE observation notes section by section and paragraph by paragraph, in the order written.",
             "19. **Candidate Name Usage**",
-            "20. **Map Only Evidenced Criteria**: Map ONLY those selected performance criteria that are directly and demonstrably supported by physical actions documented in the observation notes.",
+            "20. **Exhaustive Evidence Mapping**: Work through EVERY PC in `<performance_criteria_to_integrate>` and map each one inline to the documented action that evidences it.",
             "21. **Inline Mapping**",
-            "23. **List Unsupported PCs Separately**",
+            "23. **List Unsupported PCs as a Last Resort**",
             "----- UNSUPPORTED SELECTED CRITERIA -----",
         ]
 
         for phrase in required_phrases:
             self.assertIn(phrase, system_prompt)
 
-        self.assertIn("Map ONLY the criteria directly supported by documented actions.", user_prompt)
-        self.assertIn("List any unsupported selected criteria separately under '----- UNSUPPORTED SELECTED CRITERIA -----'", user_prompt)
+        self.assertIn("Map every selected PC that is evidenced, inline to the specific documented action that evidences it.", user_prompt)
+        self.assertIn("list any genuinely unsupported PCs under '----- UNSUPPORTED SELECTED CRITERIA -----'", user_prompt)
         self.assertNotIn("Ensure every single PC listed above is integrated into the narrative exactly once.", user_prompt)
 
     def test_dashboard_prompt_defaults_to_evidence_only(self):

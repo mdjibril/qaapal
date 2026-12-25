@@ -43,6 +43,25 @@ def set_cell_background(cell, color):
     shd.set(qn('w:fill'), color)
     tcPr.append(shd)
 
+def _set_fixed_col_widths(table, widths_inches):
+    """Force a fixed table layout and set column widths so Word respects them."""
+    table.autofit = False
+    table.width = Inches(sum(widths_inches))
+    tbl = table._tbl
+    tblPr = tbl.tblPr
+    if tblPr is None:
+        tblPr = OxmlElement('w:tblPr')
+        tbl.insert(0, tblPr)
+    tblLayout = tblPr.find(qn('w:tblLayout'))
+    if tblLayout is None:
+        tblLayout = OxmlElement('w:tblLayout')
+        tblPr.append(tblLayout)
+    tblLayout.set(qn('w:type'), 'fixed')
+    for i, width in enumerate(widths_inches):
+        table.columns[i].width = Inches(width)
+        for cell in table.columns[i].cells:
+            cell.width = Inches(width)
+
 def add_page_number(run):
     """Adds a dynamic page number field to a run."""
     fldChar1 = OxmlElement('w:fldChar')
@@ -70,6 +89,13 @@ def get_unit_number(unit_code):
         return str(unit_code).strip()
     except (ValueError, IndexError, AttributeError):
         return str(unit_code).strip()
+
+def _short_unit_label(unit_code):
+    """Return a compact 'Unit N' label for a unit code like 'ICT/CNT/008/L2'."""
+    num = get_unit_number(unit_code)
+    if num and num.isdigit():
+        return f"Unit {num}"
+    return str(unit_code).strip()
 
 def _parse_single_mapping(inner_content):
     # Split the inner content by semicolon, but only if a new Unit Code follows.
@@ -289,6 +315,53 @@ def categorize_selected_pcs(selected_pcs, narrative_text):
             unsupported.append(pc_str)
 
     return supported, unsupported
+
+def _code_to_tuple(code):
+    """Parse a canonical PC code like 'ICT/FED/006/L3 - LO1:PC 1.1' into (unit, lo, pc)."""
+    m = re.search(r"(.+?)\s*-\s*LO\s*(\d+)\s*:\s*PC\s*([\d.]+)", str(code), flags=re.IGNORECASE)
+    if m:
+        return m.group(1).strip().upper(), m.group(2).strip(), m.group(3).strip()
+    return "", "", ""
+
+def parse_evidence_mapping(response_text, selected_pcs):
+    """Parse the pass-1 classification response into (supported_pcs, unsupported_pcs).
+
+    Falls back to treating all selected PCs as supported when parsing fails or
+    yields nothing useful, so the narrative never under-maps.
+    """
+    import json
+    supported_codes = set()
+    raw = str(response_text or "")
+    match = re.search(r"\{.*\}", raw, flags=re.DOTALL)
+    if match:
+        try:
+            data = json.loads(match.group(0))
+            for code in data.get("supported", []):
+                u, lo, pc = _code_to_tuple(str(code))
+                if u:
+                    supported_codes.add((u, lo, pc))
+                    supported_codes.add((get_unit_number(u), lo, pc))
+        except (json.JSONDecodeError, AttributeError, ValueError):
+            pass
+
+    supported_pcs = []
+    unsupported_pcs = []
+    for pc in (selected_pcs or []):
+        u, lo, pc_code, _ = parse_pc_string(pc)
+        if not u:
+            unsupported_pcs.append(pc)
+            continue
+        u_num = get_unit_number(u)
+        if (u, lo, pc_code) in supported_codes or (u_num, lo, pc_code) in supported_codes:
+            supported_pcs.append(pc)
+        else:
+            unsupported_pcs.append(pc)
+
+    if not supported_pcs:
+        # Parsing failed or yielded nothing useful; avoid under-mapping.
+        return list(selected_pcs or []), []
+
+    return supported_pcs, unsupported_pcs
 
 def format_pc_summary(pc_list):
     """
@@ -864,8 +937,6 @@ def export_oral_qa_to_word(candidate_name, assessor_name, date_str, knowledge_pc
     Generates a Word (.docx) document modeled on Ref: ARF04A Oral Question and Answer Form.
     Each question row includes the specific [Unit, LO, PC Number] prefix.
     """
-    from docx.shared import RGBColor
-
     doc = Document()
 
     for section in doc.sections:
@@ -891,17 +962,25 @@ def export_oral_qa_to_word(candidate_name, assessor_name, date_str, knowledge_pc
 
     # Candidate / Assessor Info Table
     info_table = doc.add_table(rows=4, cols=2)
-    info_table.autofit = False
-    col_widths = [Inches(2.5), Inches(4.5)]
-    for row in info_table.rows:
-        for idx, width in enumerate(col_widths):
-            row.cells[idx].width = width
+    _set_fixed_col_widths(info_table, [2.5, 4.5])
+
+    # Units checked should only list units that have oral (knowledge) PCs, as a
+    # compact "Unit N" label — not every unit assessed.
+    units_checked = units_str or ""
+    if knowledge_pcs:
+        unit_labels = []
+        for pc in knowledge_pcs:
+            u_code = str(pc).split(" - ")[0].strip()
+            lbl = _short_unit_label(u_code)
+            if lbl not in unit_labels:
+                unit_labels.append(lbl)
+        units_checked = ", ".join(unit_labels)
 
     info_rows = [
         ("Candidate's Name", candidate_name or ""),
-        ("Trainee Assessor's Name", assessor_name or ""),
+        ("Trainee Assessor's Name", ""),
         ("Counter Signing Assessor", counter_signing_assessor or ""),
-        ("Units and Elements counter checked", units_str or ""),
+        ("Units and Elements counter checked", units_checked),
     ]
 
     for i, (label, val) in enumerate(info_rows):
@@ -933,10 +1012,7 @@ def export_oral_qa_to_word(candidate_name, assessor_name, date_str, knowledge_pc
 
     # Questions & Answers Table
     qa_table = doc.add_table(rows=1, cols=2)
-    qa_table.autofit = False
-    qa_widths = [Inches(3.5), Inches(3.5)]
-    for idx, width in enumerate(qa_widths):
-        qa_table.rows[0].cells[idx].width = width
+    qa_widths = [2.7, 4.3]
 
     # Table Header
     hdr_cells = qa_table.rows[0].cells
@@ -948,8 +1024,6 @@ def export_oral_qa_to_word(candidate_name, assessor_name, date_str, knowledge_pc
         r.font.name = "Calibri"
         r.font.size = Pt(11)
         r.font.bold = True
-        set_cell_background(hdr_cells[idx], "1F4E79")
-        r.font.color.rgb = RGBColor(255, 255, 255)
         set_cell_border(hdr_cells[idx], top={"val": "single", "sz": "6", "color": "1F4E79"},
                                         bottom={"val": "single", "sz": "6", "color": "1F4E79"},
                                         left={"val": "single", "sz": "6", "color": "1F4E79"},
@@ -962,7 +1036,7 @@ def export_oral_qa_to_word(candidate_name, assessor_name, date_str, knowledge_pc
     for pc_item in render_items:
         row = qa_table.add_row()
         for idx, width in enumerate(qa_widths):
-            row.cells[idx].width = width
+            row.cells[idx].width = Inches(width)
             set_cell_border(row.cells[idx],
                             top={"val": "single", "sz": "4", "color": "BFBFBF"},
                             bottom={"val": "single", "sz": "4", "color": "BFBFBF"},
@@ -980,7 +1054,7 @@ def export_oral_qa_to_word(candidate_name, assessor_name, date_str, knowledge_pc
                 pc_part = parts[2].strip()
                 pc_code = pc_part.split(":")[0].replace("PC", "").strip()
                 desc = pc_part.split(":", 1)[1].strip() if ":" in pc_part else pc_part
-                prefix_label = f"[{u_code} - LO{lo_num}:PC {pc_code}]"
+                prefix_label = f"[{_short_unit_label(u_code)} - LO{lo_num}:PC {pc_code}]"
             else:
                 prefix_label = f"[{pc_item}]"
                 desc = ""
@@ -990,7 +1064,7 @@ def export_oral_qa_to_word(candidate_name, assessor_name, date_str, knowledge_pc
             r_pref.font.size = Pt(10)
             r_pref.font.bold = True
 
-            question_text = f"Explain the principles, methodology, and key considerations for: {desc}" if desc else "Describe the process and technical requirements."
+            question_text = desc or "Describe the process and technical requirements."
             r_desc = q_p.add_run(question_text)
             r_desc.font.name = "Calibri"
             r_desc.font.size = Pt(9.5)
@@ -1003,6 +1077,9 @@ def export_oral_qa_to_word(candidate_name, assessor_name, date_str, knowledge_pc
         ans_cell = row.cells[1]
         ans_p = ans_cell.paragraphs[0]
         ans_p.add_run("\n\n\n\n")
+
+    # Apply fixed column widths now that all rows exist.
+    _set_fixed_col_widths(qa_table, qa_widths)
 
     # Important Note Callout
     doc.add_paragraph()

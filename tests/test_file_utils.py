@@ -9,6 +9,7 @@ from file_utils import (
     normalize_pc_mappings,
     extract_inline_pc_mappings,
     categorize_selected_pcs,
+    parse_evidence_mapping,
     format_pc_summary,
     split_report_sections,
     export_to_word,
@@ -175,10 +176,34 @@ class FileUtilsParsingTest(unittest.TestCase):
         self.assertIn("Ref: ARF04A", full_text)
         self.assertIn("Oral Question and Answer Form", full_text)
         self.assertIn("Salmanu Kabir", full_text)
-        self.assertIn("Assessor Jibril", full_text)
-        self.assertIn("ICT/CNT/007/L2 - LO3:PC 3.4", full_text)
-        self.assertIn("ICT/CNT/006/L2 - LO2:PC 2.3", full_text)
+        self.assertNotIn("Assessor Jibril", full_text)  # trainee assessor name is left blank
+        self.assertIn("Unit 7 - LO3:PC 3.4", full_text)
+        self.assertIn("Unit 6 - LO2:PC 2.3", full_text)
+        self.assertIn("Unit 7, Unit 6", full_text)
+        self.assertIn("Describe methods for network fault diagnosis.", full_text)
+        self.assertNotIn("Explain the principles, methodology, and key considerations", full_text)
         self.assertIn("avoid using close or leading questions", full_text)
+
+    def test_parse_evidence_mapping_classifies_and_falls_back(self):
+        selected = [
+            "ICT/FED/006/L3 - 1 - 1.1: Define key network security concepts",
+            "ICT/FED/006/L3 - 3 - 3.2: Build a contact form",
+            "ICT/FED/007/L3 - 1 - 1.1: Apply CSS selectors",
+        ]
+        resp = (
+            '{"supported": ["ICT/FED/006/L3 - LO1:PC 1.1", "ICT/FED/007/L3 - LO1:PC 1.1"], '
+            '"unsupported": ["ICT/FED/006/L3 - LO3:PC 3.2"]}'
+        )
+        supported, unsupported = parse_evidence_mapping(resp, selected)
+        self.assertEqual(len(supported), 2)
+        self.assertIn(selected[0], supported)
+        self.assertIn(selected[2], supported)
+        self.assertEqual(unsupported, [selected[1]])
+
+        # Fallback: no JSON -> all supported (avoid under-mapping).
+        supported, unsupported = parse_evidence_mapping("no json here", selected)
+        self.assertEqual(supported, selected)
+        self.assertEqual(unsupported, [])
 
 
 if __name__ == "__main__":

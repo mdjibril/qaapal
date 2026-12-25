@@ -5,6 +5,7 @@ from file_utils import (
     export_to_word, 
     export_witness_to_word, 
     export_personal_statement_to_word,
+    export_oral_qa_to_word,
     get_unit_number
 )
 from app_state import ensure_session_defaults
@@ -36,7 +37,7 @@ def _fetch_reports(
         elif table_name == "student_statements":
             metadata_cols = "id, student_name, created_at, created_by, unit_codes, trade_id, user_profiles!created_by(full_name), trades(name)"
         else: # assessment_reports
-            metadata_cols = "id, student_name, assessment_date, created_at, created_by, unit_codes, trade_id, user_profiles!created_by(full_name), trades(name)"
+            metadata_cols = "id, student_name, assessment_date, created_at, created_by, unit_codes, knowledge_pcs, trade_id, user_profiles!created_by(full_name), trades(name)"
 
         query = client.table(table_name).select(metadata_cols, count="exact") 
         
@@ -305,8 +306,23 @@ def display_report_item(r, current_user_id, current_user_role, table_type):
                 else:
                     doc_bytes = None
 
-                c1, c2 = st.columns(2)
-                with c1:
+                # Oral Q&A template — only for Assessment Reports that have
+                # knowledge (oral) PCs stored.
+                oral_qa_bytes = None
+                if table_type == "Assessment Reports":
+                    knowledge_pcs = [pc for pc in str(r.get('knowledge_pcs') or '').split("\n") if pc.strip()]
+                    if knowledge_pcs:
+                        oral_qa_bytes = export_oral_qa_to_word(
+                            candidate_name=candidate_name,
+                            assessor_name=report_assessor_name,
+                            date_str=display_date,
+                            knowledge_pcs=knowledge_pcs,
+                        )
+
+                can_delete = (current_user_role == 'admin' or r.get('created_by') == current_user_id)
+
+                cols = st.columns(3 if oral_qa_bytes else 2)
+                with cols[0]:
                     if doc_bytes:
                         st.download_button(
                             label="📥 Download Word",
@@ -315,9 +331,21 @@ def display_report_item(r, current_user_id, current_user_role, table_type):
                             key=f"dl_{report_id}",
                             width='stretch'
                         )
-                with c2:
-                    # Single deletion button
-                    if current_user_role == 'admin' or r.get('created_by') == current_user_id:
+
+                col_idx = 1
+                if oral_qa_bytes:
+                    with cols[col_idx]:
+                        st.download_button(
+                            label="📋 Oral Q&A (.docx)",
+                            data=oral_qa_bytes,
+                            file_name=f"ARF04A_Oral_QA_{candidate_name}.docx",
+                            key=f"dl_oral_{report_id}",
+                            width='stretch'
+                        )
+                    col_idx = 2
+
+                with cols[col_idx]:
+                    if can_delete:
                         if st.button("🗑️ Delete Report", key=f"delete_single_{report_id}", width='stretch'):
                             with st.spinner("Deleting report..."):
                                 if _delete_report(report_id, current_user_role, current_user_id, table_map[table_type]):

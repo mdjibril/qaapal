@@ -465,7 +465,7 @@ def update_performance_criterion(pc_id, pc_code, description):
         return False, str(e)
 
 
-def insert_report(name, trade_id, unit_codes, report_content, date, user_id):
+def insert_report(name, trade_id, unit_codes, report_content, date, user_id, knowledge_pcs=""):
     """
     Inserts report and returns (success_bool, report_id_or_error_message)
     """
@@ -481,8 +481,11 @@ def insert_report(name, trade_id, unit_codes, report_content, date, user_id):
             "unit_codes": str(unit_codes),
             "report_text": str(report_content),
             "assessment_date": str(date),
-            "created_by": user_id  # Supabase client handles UUID objects or strings correctly
+            "created_by": user_id,  # Supabase client handles UUID objects or strings correctly
         }
+        # Only send when present so inserts still work if the migration has not run yet.
+        if knowledge_pcs:
+            data["knowledge_pcs"] = str(knowledge_pcs)
         
         res = _execute_query(supabase.table("assessment_reports").insert(data))
         st.cache_data.clear()

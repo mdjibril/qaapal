@@ -7,6 +7,7 @@ from file_utils import (
     normalize_inline_mapping_lo_prefix,
     normalize_pc_mappings,
     categorize_selected_pcs,
+    parse_evidence_mapping,
     format_pc_summary,
     split_report_sections
 )
@@ -15,7 +16,7 @@ from auth_utils import get_secret
 from security_utils import sanitize_text_input, sanitize_notes_input
 import database as db
 import components
-from prompt_builders import build_dashboard_prompt
+from prompt_builders import build_dashboard_prompt, build_evidence_mapping_prompt
 from app_state import ensure_session_defaults
 
 # Criteria selection is now handled by components.render_nos_selection
@@ -387,6 +388,38 @@ STRICT NSQ EVIDENCE MATCHING RULES:
 
                 if dev_mode:
                     ai_narrative = "DEV MODE: AI was skipped. Database and Word functions work."
+                elif mode_param == "evidence_only":
+                    # Two-pass: classify PCs first, then write — reliable for both flash and flash-lite.
+                    st.write("🔍 Mapping evidence to criteria (pass 1 of 2)...")
+                    mapping_bundle = build_evidence_mapping_prompt(trade_context, learning_moment, pcs_for_prompt)
+                    mapping_raw = validate_and_generate(
+                        provider=provider,
+                        model_name=target_model,
+                        api_keys=keys,
+                        prompt=mapping_bundle["user_prompt"],
+                        system_prompt=mapping_bundle["system_prompt"],
+                    )
+                    supported_for_narrative, _ = parse_evidence_mapping(mapping_raw, pcs_for_prompt)
+
+                    st.write("✍️ Writing narrative from evidenced criteria (pass 2 of 2)...")
+                    narrative_bundle = build_dashboard_prompt(
+                        student_name=student_name,
+                        assessment_date=assessment_date,
+                        time_frame=time_frame,
+                        atmosphere=atmosphere,
+                        trade_context=trade_context,
+                        learning_moment=learning_moment,
+                        selected_pcs=supported_for_narrative,
+                        mode=mode_param,
+                        knowledge_pcs=knowledge_pcs,
+                    )
+                    ai_narrative = validate_and_generate(
+                        provider=provider,
+                        model_name=target_model,
+                        api_keys=keys,
+                        prompt=narrative_bundle["user_prompt"],
+                        system_prompt=narrative_bundle["system_prompt"],
+                    )
                 else:
                     st.write(f"🤖 Transmitting to {provider} for synthesis...")
                     ai_narrative = validate_and_generate(
@@ -475,7 +508,8 @@ STRICT NSQ EVIDENCE MATCHING RULES:
                         unit_codes_str,  
                         full_report_text, 
                         assessment_date,
-                        user_id 
+                        user_id,
+                        knowledge_pcs="\n".join(knowledge_pcs)
                     )
                     
                     if success:

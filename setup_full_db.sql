@@ -155,6 +155,10 @@ CREATE TABLE public.assessment_reports (
     created_by uuid REFERENCES public.user_profiles(id) ON DELETE SET NULL
 );
 
+-- Oral/knowledge PCs selected for a report (newline-separated PC strings), used
+-- to regenerate the ARF04A Oral Q&A form from the History page.
+ALTER TABLE public.assessment_reports ADD COLUMN IF NOT EXISTS knowledge_pcs text;
+
 CREATE TABLE public.student_statements (
     id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
     created_at timestamptz DEFAULT now(),

@@ -15,7 +15,7 @@ def get_ai_access_policy(role, tier, platform_pass_expired=False):
             "allow_byok": True,
             "provider_options": ["Gemini", "OpenRouter"],
             "default_provider": "OpenRouter",
-            "default_model": "google/gemini-3.5-flash-lite",
+            "default_model": "google/gemini-3.5-flash",
             "platform_quota": None,
             "status_message": "Superadmin: Manual Key Override",
         }
@@ -54,7 +54,7 @@ def get_ai_access_policy(role, tier, platform_pass_expired=False):
             "allow_byok": True,
             "provider_options": ["Gemini", "OpenRouter"],
             "default_provider": "OpenRouter",
-            "default_model": "google/gemini-3.5-flash-lite",
+            "default_model": "google/gemini-3.5-flash",
             "platform_quota": None,
             "status_message": "Lifetime Plan: BYOK preferred, unlimited platform fallback.",
         }
@@ -67,7 +67,7 @@ def get_ai_access_policy(role, tier, platform_pass_expired=False):
             "allow_byok": True,
             "provider_options": ["Gemini", "OpenRouter"],
             "default_provider": "OpenRouter",
-            "default_model": "google/gemini-3.5-flash-lite",
+            "default_model": "google/gemini-3.5-flash",
             "platform_quota": None,
             "status_message": "Enterprise Plan: BYOK or Org-billed AI.",
         }
