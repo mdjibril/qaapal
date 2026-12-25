@@ -264,7 +264,7 @@ STRICT NSQ EVIDENCE MATCHING RULES:
         ),
         key="observation_notes_input"
     )
-    learning_moment = sanitize_notes_input(raw_learning_moment, 2000)
+    learning_moment = sanitize_notes_input(raw_learning_moment, 30000)
 
     # 3. Synchronize selected PCs and their types from the fragment state
     selected_pcs = st.session_state.get('current_selected_pcs', [])
