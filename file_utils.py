@@ -978,7 +978,7 @@ def export_oral_qa_to_word(candidate_name, assessor_name, date_str, knowledge_pc
 
     info_rows = [
         ("Candidate's Name", candidate_name or ""),
-        ("Trainee Assessor's Name", ""),
+        ("Trainee Assessor's Name", assessor_name or ""),
         ("Counter Signing Assessor", counter_signing_assessor or ""),
         ("Units and Elements counter checked", units_checked),
     ]

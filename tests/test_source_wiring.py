@@ -23,6 +23,18 @@ class SourceWiringTest(unittest.TestCase):
         self.assertIn("from prompt_builders import build_dashboard_prompt", source)
         self.assertIn("build_dashboard_prompt(", source)
 
+    def test_dashboard_defaults_to_criteria_guidance(self):
+        source = (REPO_ROOT / "dashboard.py").read_text(encoding="utf-8")
+        self.assertIn('options=["Criteria guidance (Default)", "Evidence-only"]', source)
+        self.assertIn("index=0", source)
+        self.assertIn('else "criteria_guidance"', source)
+
+    def test_dashboard_keeps_knowledge_pcs_out_of_observation_prompt(self):
+        source = (REPO_ROOT / "dashboard.py").read_text(encoding="utf-8")
+        self.assertIn("pcs_for_prompt = practical_pcs", source)
+        self.assertNotIn("pcs_for_prompt = practical_pcs if practical_pcs else selected_pcs", source)
+        self.assertIn("if pcs_for_prompt:", source)
+
     def test_personal_statement_uses_prompt_builder(self):
         source = (REPO_ROOT / "personal_statement.py").read_text(encoding="utf-8")
         self.assertIn("from prompt_builders import build_personal_statement_prompt", source)

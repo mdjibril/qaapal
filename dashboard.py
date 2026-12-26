@@ -280,9 +280,9 @@ STRICT NSQ EVIDENCE MATCHING RULES:
     st.markdown("#### Step 4: Report Mode")
     report_mode = st.radio(
         "Select Generation Mode",
-        options=["Evidence-only (Default)", "Criteria guidance"],
+        options=["Criteria guidance (Default)", "Evidence-only"],
         index=0,
-        help="Evidence-only: Maps only criteria directly supported by your observation notes. Unsupported criteria are listed separately by code.\nCriteria guidance: Preserves criteria guidance and narrative mapping.",
+        help="Criteria guidance: Preserves criteria guidance and narrative mapping.\nEvidence-only: Maps only criteria directly supported by your observation notes. Unsupported criteria are listed separately by code.",
         horizontal=True,
         key="dash_report_mode"
     )
@@ -366,9 +366,8 @@ STRICT NSQ EVIDENCE MATCHING RULES:
                 knowledge_pcs = [pc for pc in selected_pcs if selected_pc_types.get(pc) == "knowledge"]
                 practical_pcs = [pc for pc in selected_pcs if selected_pc_types.get(pc) != "knowledge"]
 
-                # Narrative criteria: if practical criteria exist, prompt AI to integrate practical only.
-                # If only knowledge criteria were selected, fallback to passing them so narrative still has context.
-                pcs_for_prompt = practical_pcs if practical_pcs else selected_pcs
+                # Keep knowledge criteria out of the observation narrative prompt.
+                pcs_for_prompt = practical_pcs
 
                 trade_context = st.session_state.get("selected_trade_level_name") or st.session_state.get("selected_trade_name") or "the specific trade"
                 prompt_bundle = build_dashboard_prompt(
@@ -389,36 +388,45 @@ STRICT NSQ EVIDENCE MATCHING RULES:
                 if dev_mode:
                     ai_narrative = "DEV MODE: AI was skipped. Database and Word functions work."
                 elif mode_param == "evidence_only":
-                    # Two-pass: classify PCs first, then write — reliable for both flash and flash-lite.
-                    st.write("🔍 Mapping evidence to criteria (pass 1 of 2)...")
-                    mapping_bundle = build_evidence_mapping_prompt(trade_context, learning_moment, pcs_for_prompt)
-                    mapping_raw = validate_and_generate(
-                        provider=provider,
-                        model_name=target_model,
-                        api_keys=keys,
-                        prompt=mapping_bundle["user_prompt"],
-                        system_prompt=mapping_bundle["system_prompt"],
-                    )
-                    supported_for_narrative, _ = parse_evidence_mapping(mapping_raw, pcs_for_prompt)
+                    if pcs_for_prompt:
+                        # Two-pass: classify PCs first, then write — reliable for both flash and flash-lite.
+                        st.write("🔍 Mapping evidence to criteria (pass 1 of 2)...")
+                        mapping_bundle = build_evidence_mapping_prompt(trade_context, learning_moment, pcs_for_prompt)
+                        mapping_raw = validate_and_generate(
+                            provider=provider,
+                            model_name=target_model,
+                            api_keys=keys,
+                            prompt=mapping_bundle["user_prompt"],
+                            system_prompt=mapping_bundle["system_prompt"],
+                        )
+                        supported_for_narrative, _ = parse_evidence_mapping(mapping_raw, pcs_for_prompt)
 
-                    st.write("✍️ Writing narrative from evidenced criteria (pass 2 of 2)...")
-                    narrative_bundle = build_dashboard_prompt(
-                        student_name=student_name,
-                        assessment_date=assessment_date,
-                        time_frame=time_frame,
-                        atmosphere=atmosphere,
-                        trade_context=trade_context,
-                        learning_moment=learning_moment,
-                        selected_pcs=supported_for_narrative,
-                        mode=mode_param,
-                        knowledge_pcs=knowledge_pcs,
-                    )
+                        narrative_bundle = build_dashboard_prompt(
+                            student_name=student_name,
+                            assessment_date=assessment_date,
+                            time_frame=time_frame,
+                            atmosphere=atmosphere,
+                            trade_context=trade_context,
+                            learning_moment=learning_moment,
+                            selected_pcs=supported_for_narrative,
+                            mode=mode_param,
+                            knowledge_pcs=knowledge_pcs,
+                        )
+                        narrative_system_prompt = narrative_bundle["system_prompt"]
+                        narrative_user_prompt = narrative_bundle["user_prompt"]
+                        st.write("✍️ Writing narrative from evidenced criteria (pass 2 of 2)...")
+                    else:
+                        # With only knowledge PCs selected, generate the report from notes without mapping criteria.
+                        narrative_system_prompt = system_prompt
+                        narrative_user_prompt = user_prompt
+                        st.write("✍️ Writing the observation narrative from the notes...")
+
                     ai_narrative = validate_and_generate(
                         provider=provider,
                         model_name=target_model,
                         api_keys=keys,
-                        prompt=narrative_bundle["user_prompt"],
-                        system_prompt=narrative_bundle["system_prompt"],
+                        prompt=narrative_user_prompt,
+                        system_prompt=narrative_system_prompt,
                     )
                 else:
                     st.write(f"🤖 Transmitting to {provider} for synthesis...")
@@ -433,7 +441,7 @@ STRICT NSQ EVIDENCE MATCHING RULES:
                 if isinstance(ai_narrative, str) and "API_ERROR" in ai_narrative:
                     st.error(ai_narrative)
                 else:
-                    ai_narrative = normalize_pc_mappings(ai_narrative, selected_pcs)
+                    ai_narrative = normalize_pc_mappings(ai_narrative, practical_pcs)
                     st.write("📊 Categorizing criteria and generating summary block...")
                     sections = split_report_sections(ai_narrative)
                     narrative_body = sections["narrative"]

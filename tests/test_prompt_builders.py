@@ -252,6 +252,32 @@ class StatementPromptRulesTest(unittest.TestCase):
         self.assertIn("<knowledge_criteria_notice>", user_prompt)
         self.assertIn("assessed via Oral Questioning", user_prompt)
 
+    def test_dashboard_prompt_with_only_knowledge_pcs_uses_observation_notes_without_mapping_them(self):
+        knowledge_pcs = [
+            "ICT/CNT/007/L2 - 3 - 3.4: Describe methods for network fault diagnosis.",
+        ]
+        prompt_bundle = build_dashboard_prompt(
+            student_name="Salmanu Kabir",
+            assessment_date=datetime.date(2026, 7, 21),
+            time_frame="9:00AM - 12:00PM",
+            atmosphere="server room with rack ventilation",
+            trade_context="ICT/CNT/L2",
+            learning_moment="Salmanu inspected the NIC and ran a ping test.",
+            selected_pcs=[],
+            mode="criteria_guidance",
+            knowledge_pcs=knowledge_pcs,
+        )
+
+        user_prompt = prompt_bundle["user_prompt"]
+        criteria_block = user_prompt.split("<performance_criteria_to_integrate>", 1)[1].split(
+            "</performance_criteria_to_integrate>", 1
+        )[0]
+        self.assertIn("Salmanu inspected the NIC and ran a ping test.", user_prompt)
+        self.assertIn("No practical performance criteria were selected.", user_prompt)
+        self.assertIn("The criteria mapping, minimum-PCs-per-paragraph", prompt_bundle["system_prompt"])
+        self.assertNotIn("3.4", criteria_block)
+        self.assertIn("Ref: ARF04A", user_prompt)
+
 
 if __name__ == "__main__":
     unittest.main()

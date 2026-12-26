@@ -176,7 +176,7 @@ class FileUtilsParsingTest(unittest.TestCase):
         self.assertIn("Ref: ARF04A", full_text)
         self.assertIn("Oral Question and Answer Form", full_text)
         self.assertIn("Salmanu Kabir", full_text)
-        self.assertNotIn("Assessor Jibril", full_text)  # trainee assessor name is left blank
+        self.assertIn("Assessor Jibril", full_text)
         self.assertIn("Unit 7 - LO3:PC 3.4", full_text)
         self.assertIn("Unit 6 - LO2:PC 2.3", full_text)
         self.assertIn("Unit 7, Unit 6", full_text)

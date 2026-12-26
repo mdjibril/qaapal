@@ -27,6 +27,7 @@ def build_dashboard_prompt(student_name, assessment_date, time_frame, atmosphere
 
     oral_qa_instruction_rule = ""
     oral_qa_user_instruction = ""
+    no_practical_pcs_instruction = ""
     if knowledge_pcs:
         oral_qa_instruction_rule = f"""
                 ### ORAL QUESTIONING & KNOWLEDGE-BASED CRITERIA (REF: ARF04A)
@@ -44,6 +45,11 @@ def build_dashboard_prompt(student_name, assessment_date, time_frame, atmosphere
                 {len(knowledge_pcs)} criterion/criteria were assessed via Oral Questioning.
                 Include a naturally phrased paragraph referencing the attached Oral Questions & Answers record (Ref: ARF04A) immediately before the closing timestamp.
                 </knowledge_criteria_notice>
+"""
+    if not selected_pcs:
+        no_practical_pcs_instruction = """
+
+                No practical performance criteria were selected. Write the observation narrative using only physical actions explicitly recorded in the raw observation notes. Do not invent activities, add PC tags, or map knowledge criteria into the narrative.
 """
 
     if mode == "criteria_guidance":
@@ -101,6 +107,7 @@ def build_dashboard_prompt(student_name, assessment_date, time_frame, atmosphere
                 {detailed_criteria_text}
                 </performance_criteria_to_integrate>
 {oral_qa_user_instruction}
+{no_practical_pcs_instruction}
                 Ensure every single PC listed above is integrated into the narrative exactly once."""
     else:
         system_prompt = f"""You are a Field Auditor recording a Technical Log for the NSQ framework. Your goal is to write strict, objective, and audit-ready process-documentation that proves competence strictly from observed evidence without relying on storytelling, extrapolation, or unobserved assumptions.
@@ -168,10 +175,18 @@ def build_dashboard_prompt(student_name, assessment_date, time_frame, atmosphere
                 {detailed_criteria_text}
                 </performance_criteria_to_integrate>
 {oral_qa_user_instruction}
+{no_practical_pcs_instruction}
                 Base the narrative solely on what the candidate physically did in the observation notes.
                 Walk through the entire observation notes in chronological order, narrating every documented block of work.
                 Map every selected PC that is evidenced, inline to the specific documented action that evidences it.
                 Only after mapping every evidenced PC, list any genuinely unsupported PCs under '----- UNSUPPORTED SELECTED CRITERIA -----' by code only, without describing them as completed."""
+
+    if not selected_pcs:
+        system_prompt += """
+
+                ### REPORT WHEN NO PRACTICAL PCS ARE SELECTED
+                The criteria mapping, minimum-PCs-per-paragraph, and unsupported-criteria instructions above apply only when practical PCs are provided. With no practical PCs, write the observation narrative solely from physical actions explicitly recorded in the raw observation notes. Do not generate PC mappings or an unsupported-criteria list. Knowledge criteria are assessed separately and may only be referenced in the ARF04A notice.
+"""
 
     return {
         "system_prompt": system_prompt,

@@ -223,6 +223,21 @@ Generate, from the sidebar-selected NOS trade and level, a **Student Workbook** 
 
 ---
 
+## Phase 9 — Assessment Report Modes & Oral Q&A Integration
+
+- [x] **Report generation modes** — Criteria Guidance is the default; Evidence-only maps practical PCs supported by observation notes and separately lists unsupported practical PCs.
+- [x] **Exact PC mapping** — normalize truncated or malformed AI tags to the selected PC's exact unit, LO, and PC code.
+- [x] **Practical / Knowledge PC selection** — classify selected PCs in the NOS selector; keep knowledge PCs out of practical mapping and exclude them from unsupported lists.
+- [x] **Knowledge-only observation report** — when no practical PCs are selected, generate the observation narrative only from raw observation notes without mapping knowledge PCs.
+- [x] **Report output alignment** — add mode-appropriate PC summaries; retain full details in report history/text while excluding unsupported and summary blocks from the Word narrative table.
+- [x] **ARF04A Oral Q&A report reference** — include the oral-questioning reference in the narrative when knowledge PCs are selected and save knowledge PC details with the assessment report.
+- [x] **ARF04A Word form** — generate the Q&A document with assessor details, Unit N identifiers, one question row per knowledge PC, answer space, form guidance, and signature/date lines; provide downloads from generation and history.
+- [x] **Observation note support** — provide physical-evidence writing guidance and the admin-only PC suggestion tool.
+- [x] **Portfolio tracking integration** — include the mode-appropriate PCs in the existing tracker. Knowledge PCs use the generic `passed` status; a separate OQ tracking redesign remains deferred.
+- [x] **Verification** — 25 targeted tests passed across report prompt, file utility, and source-wiring tests.
+
+---
+
 ## Backlog — Future Work
 
 ### Payments & Billing
@@ -279,4 +294,5 @@ Generate, from the sidebar-selected NOS trade and level, a **Student Workbook** 
 | Phase 6 | 🚧 Partial | Tier 1–2 complete; review workflow, PDF, offline, QR moved to backlog |
 | Phase 7 | 🚧 Partial | Tiers 1–3 complete; Tier 4 automation moved to backlog |
 | Phase 8 | ✅ Complete | Workbook Generator core; JSON upload + weights deferred |
+| Phase 9 | ✅ Complete | Assessment report modes, knowledge-PC handling, and ARF04A Oral Q&A integration |
 | Backlog | ⏳ Open | Payments, analytics, report enhancements, workflows, offline |
