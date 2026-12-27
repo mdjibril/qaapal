@@ -1,0 +1,349 @@
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+/* ==========================================================================
+   NSQAssessment — App theme (Streamlit)
+   Inherits the landing page's "assessment worksheet" world: light paper,
+   ink-blue actions, stamp-red accent, ruled hairlines, coded references.
+   ========================================================================== */
+
+:root {
+    --paper: #f4f6f8;
+    --paper-tint: #eef1f5;
+    --surface: #ffffff;
+    --ink: #131a26;
+    --ink-soft: #49525f;
+    --ink-mute: #707b88;
+    --rule: #dbe1e8;
+    --rule-strong: #b9c2cd;
+    --blue: #1c4fd6;
+    --blue-deep: #143ca6;
+    --blue-soft: #e8eefc;
+    --stamp: #c0392b;
+    --ok: #1e7f43;
+    --manila: #efe8d9;
+    --font-display: 'Archivo', sans-serif;
+    --font-body: 'Public Sans', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+    --shadow-sm: 0 1px 2px rgba(19, 26, 38, 0.06);
+    --shadow-md: 0 6px 20px -6px rgba(19, 26, 38, 0.16);
+}
+
+/* --- Base --- */
+.stApp {
+    background-color: var(--paper);
+    color: var(--ink);
+}
+
+html, body, [data-testid="stAppViewContainer"], [class*="css"] {
+    font-family: var(--font-body);
+}
+
+h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+}
+
+code, pre, .stCodeBlock, [data-testid="stCode"] {
+    font-family: var(--font-mono);
+}
+
+::selection {
+    background: var(--blue);
+    color: #fff;
+}
+
+a {
+    color: var(--blue);
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+}
+
+/* --- Header --- */
+[data-testid="stHeader"] {
+    background: transparent;
+}
+
+/* --- Main container --- */
+[data-testid="stMainBlockContainer"], .block-container {
+    padding-top: 1.5rem;
+    max-width: 1180px;
+}
+
+/* --- Sidebar --- */
+[data-testid="stSidebar"] {
+    background: var(--surface);
+    border-right: 1px solid var(--rule);
+}
+
+[data-testid="stSidebarContent"] {
+    background: var(--surface);
+}
+
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h1,
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h2,
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h3 {
+    font-family: var(--font-display);
+    color: var(--ink);
+}
+
+/* Sidebar container cards (the bordered containers) */
+[data-testid="stSidebar"] [data-testid="stVerticalBlockBorderWrapper"] {
+    background: var(--paper-tint);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+}
+
+/* Sidebar radio (navigation) */
+[data-testid="stSidebar"] [data-testid="stRadio"] label {
+    border-radius: 8px;
+}
+
+[data-testid="stSidebar"] [data-testid="stRadio"] label:hover {
+    background: var(--blue-soft);
+}
+
+[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) {
+    background: var(--blue-soft);
+    color: var(--blue-deep);
+}
+
+/* --- Buttons --- */
+.stButton > button,
+.stDownloadButton > button,
+.stFormSubmitButton > button {
+    font-family: var(--font-body);
+    font-weight: 600;
+    border-radius: 8px;
+    border: 1px solid var(--rule-strong);
+    background: var(--surface);
+    color: var(--blue);
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.stButton > button:hover,
+.stDownloadButton > button:hover,
+.stFormSubmitButton > button:hover {
+    border-color: var(--blue);
+    background: var(--blue-soft);
+    color: var(--blue-deep);
+}
+
+/* Primary button (form submit, primary actions) */
+[data-testid="stBaseButton-primary"],
+.stButton > button[kind="primary"],
+.stFormSubmitButton > button[kind="primary"] {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #fff;
+}
+
+[data-testid="stBaseButton-primary"]:hover,
+.stButton > button[kind="primary"]:hover,
+.stFormSubmitButton > button[kind="primary"]:hover {
+    background: var(--blue-deep);
+    border-color: var(--blue-deep);
+    color: #fff;
+}
+
+/* --- Inputs --- */
+[data-testid="stTextInput"] input,
+.stTextArea textarea,
+[data-testid="stNumberInput"] input {
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    color: var(--ink);
+    font-family: var(--font-body);
+}
+
+[data-testid="stTextInput"] input:focus,
+.stTextArea textarea:focus,
+[data-testid="stNumberInput"] input:focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 1px var(--blue);
+}
+
+[data-testid="stSelectbox"] > div > div {
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+}
+
+/* --- Expander --- */
+[data-testid="stExpander"] details {
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--surface);
+}
+
+[data-testid="stExpander"] summary {
+    font-family: var(--font-display);
+    font-weight: 600;
+    color: var(--ink);
+}
+
+/* --- Checkbox / toggle / radio --- */
+[data-testid="stCheckbox"] label p,
+[data-testid="stToggle"] label p {
+    color: var(--ink-soft);
+}
+
+/* --- Alerts --- */
+[data-testid="stAlert"] {
+    border-radius: 8px;
+    border: 1px solid var(--rule);
+}
+
+[data-testid="stAlert"][data-baseweb="notification"] {
+    font-family: var(--font-body);
+}
+
+/* --- Metrics --- */
+[data-testid="stMetric"] {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 1rem;
+}
+
+[data-testid="stMetricValue"] {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+}
+
+/* --- Progress --- */
+[data-testid="stProgress"] > div > div > div > div {
+    background-color: var(--blue);
+}
+
+/* --- Workflow rail (dashboard + statement pages) --- */
+.qa-workflow-rail {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 1.25rem 1.25rem 1.25rem 1.5rem;
+    box-shadow: var(--shadow-sm);
+    position: sticky;
+    top: 1rem;
+}
+
+.qa-workflow-rail h2 {
+    font-family: var(--font-display);
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-mute);
+    margin: 0 0 0.9rem 0;
+}
+
+.qa-workflow-rail ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.qa-workflow-rail li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-family: var(--font-body);
+    font-size: 0.9rem;
+    color: var(--ink-soft);
+}
+
+.qa-workflow-number {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.75rem;
+    height: 1.75rem;
+    padding: 0 0.35rem;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--blue);
+    border: 1px solid var(--blue);
+    border-radius: 4px;
+    background: var(--surface);
+    flex-shrink: 0;
+}
+
+.qa-workflow-section {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin: 1.5rem 0 0.75rem;
+}
+
+.qa-workflow-section h2 {
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--ink);
+    margin: 0;
+}
+
+.qa-workflow-section p {
+    color: var(--ink-soft);
+    margin: 0.2rem 0 0;
+}
+
+/* --- Captions --- */
+[data-testid="stCaptionContainer"] {
+    color: var(--ink-mute);
+}
+
+/* --- Dividers --- */
+hr {
+    border-color: var(--rule);
+}
+
+/* --- Mobile --- */
+@media screen and (max-width: 768px) {
+    .stButton > button,
+    .stDownloadButton > button,
+    .stFormSubmitButton > button {
+        width: 100%;
+    }
+
+    .block-container,
+    [data-testid="stMainBlockContainer"] {
+        padding-left: 1rem;
+        padding-right: 1rem;
+        padding-top: 1rem;
+    }
+
+    [data-testid="stTextInput"] input,
+    .stTextArea textarea {
+        font-size: 16px !important;
+    }
+
+    [data-testid="column"] {
+        width: 100% !important;
+        min-width: 100% !important;
+    }
+
+    .qa-workflow-rail {
+        position: static;
+    }
+}
+
+@media screen and (max-width: 480px) {
+    .block-container,
+    [data-testid="stMainBlockContainer"] {
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+    }
+}
