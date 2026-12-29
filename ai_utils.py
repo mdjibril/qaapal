@@ -48,7 +48,7 @@ def validate_and_generate(provider, model_name, api_keys, prompt=None, system_pr
                             contents="Ping",
                             config={"max_output_tokens": 1}
                         )
-                        return f"✅ Connected: {model_name}"
+                        return f"Connected: {model_name}"
                 except Exception as e:
                     last_error = str(e)
                     _gemini_key_index = (current_key_index + 1) % num_keys
@@ -98,14 +98,14 @@ def validate_and_generate(provider, model_name, api_keys, prompt=None, system_pr
                     break
 
             if response is not None and response.status_code == 200:
-                return response.json()['choices'][0]['message']['content'] if prompt else f"✅ Connected: {model_name}"
+                return response.json()['choices'][0]['message']['content'] if prompt else f"Connected: {model_name}"
 
             if prompt and allow_fallback:
                 gemini_key_raw = get_secret(["INTERNAL_AI_KEY"], "INTERNAL_AI_KEY")
                 if gemini_key_raw:
                     gemini_keys = [k.strip() for k in str(gemini_key_raw).split(',') if k.strip()]
                     gemini_model = "gemini-3.5-flash"
-                    st.toast(f"🔄 OpenRouter failed. Attempting Gemini ({gemini_model}) fallback...", icon="⚠️")
+                    st.toast(f"OpenRouter failed. Attempting Gemini ({gemini_model}) fallback...", icon=":material/warning:")
                     return validate_and_generate("Gemini", gemini_model, gemini_keys, prompt, system_prompt, allow_fallback=False)
 
             if response is not None:

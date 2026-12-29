@@ -40,8 +40,15 @@ def _clear_nos_branch(prefix, include_table=False):
     _clear_session_keys(*keys)
 
 def main():
-    st.title("🛡️ Super Admin Control Center")
-    st.markdown("Centralized configuration, user management, metrics, and application audit panel.")
+    st.markdown(
+        """
+        <div class="qa-form-header">
+            <h1>Super Admin Control Center</h1>
+            <p>System metrics, user management, NOS content, and feedback.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     # Authorization Check
     if st.session_state.get('user_role') != 'admin':
@@ -50,30 +57,27 @@ def main():
 
     # Use tabs to modularize sub-dashboards
     tab_overview, tab_users, tab_nos, tab_feedback = st.tabs([
-        "📊 System Overview",
-        "👥 User Directory",
-        "📚 NOS Management",
-        "💬 Product Feedback"
+        "System Overview",
+        "User Directory",
+        "NOS Management",
+        "Product Feedback"
     ])
 
     # ==========================================
     # 📊 SYSTEM OVERVIEW
     # ==========================================
     with tab_overview:
-        st.subheader("High-Level Metrics")
+        st.markdown("### Metrics")
         
         with st.spinner("Fetching metrics..."):
             metrics = db.fetch_system_metrics()
         
         col1, col2, col3 = st.columns(3)
-        col1.metric("Total Active Users", metrics.get('total_users', 0))
-        col2.metric("Total Organizations", metrics.get('total_orgs', 0))
+        col1.metric("Active Users", metrics.get('total_users', 0))
+        col2.metric("Organizations", metrics.get('total_orgs', 0))
         col3.metric("Reports Generated", metrics.get('total_reports', 0))
 
-        st.divider()
-
-        # API & Environment Configuration
-        st.subheader("API Gateway Status")
+        st.markdown("### API Gateway Status")
         
         # Determine API Presence without throwing errors on missing secrets
         gemini_present = bool(get_secret(["INTERNAL_AI_KEY"], "INTERNAL_AI_KEY"))
@@ -83,10 +87,7 @@ def main():
         c1.metric("Gemini API", "Configured" if gemini_present else "Missing")
         c2.metric("OpenRouter API", "Configured" if openrouter_present else "Missing")
 
-        st.divider()
-
-        # Webhook / Subscription Activity
-        st.subheader("Subscription Activity")
+        st.markdown("### Subscription Activity")
         try:
             admin_client = get_admin_supabase()
             res = admin_client.table("organizations").select("id, subscription_tier, credits_balance, subscription_start_date, user_profiles!org_id(email)").neq("subscription_tier", "free").execute()
@@ -109,8 +110,7 @@ def main():
             st.info("Unable to load subscription data.")
 
 
-        # QA and Recent Reports
-        st.subheader("Recent Assessment Reports (QA Audit)")
+        st.markdown("### Recent Assessment Reports")
         with st.spinner("Loading recent reports..."):
             reports = db.fetch_recent_reports(limit=50)
 
@@ -151,10 +151,10 @@ def main():
     # 👥 USER DIRECTORY
     # ==========================================
     with tab_users:
-        sub_tab_list, sub_tab_create = st.tabs(["📋 Directory", "➕ Create User Account"])
+        sub_tab_list, sub_tab_create = st.tabs(["Directory", "Create User Account"])
 
         with sub_tab_list:
-            st.subheader("System Access & Directory Management")
+            st.markdown("### System Access & Directory Management")
             try:
                 admin_client = get_admin_supabase()
                 with st.spinner("Loading directory details..."):
@@ -192,7 +192,7 @@ def main():
 
                     # --- Plan & Credit Modifications ---
                     st.markdown("---")
-                    st.subheader("🛠️ Account Plans & Credit Provisioning")
+                    st.markdown("### Account Plans & Credit Provisioning")
                     
                     manageable_users = [u for u in flat_data if u['Role'] != 'admin']
                     
@@ -233,7 +233,7 @@ def main():
                                             else:
                                                 st.error(f"Failed to update credit allocation: {err}")
 
-                                    st.markdown("**⚡ Credit Pack Top-Up**")
+                                    st.markdown("**Credit Pack Top-Up**")
                                     credit_pack = st.selectbox(
                                         "Select pack to apply",
                                         [20, 150, 400],
@@ -252,10 +252,10 @@ def main():
 
                             # DANGER ZONE
                             st.markdown("---")
-                            st.subheader("⚠️ Account Deletion & Termination")
+                            st.markdown("### Account Deletion & Termination")
                             st.warning("Deleting user profiles will permanently wipe their credentials, generated logs, statements, and assessment metrics. This action is not reversible.")
                             
-                            if st.button("🗑️ Delete Selected Accounts and All Child Data", type="primary"):
+                            if st.button("Delete Selected Accounts and All Child Data", type="primary"):
                                 with st.spinner("Wiping selected accounts..."):
                                     try:
                                         admin_client = get_admin_supabase()
@@ -294,7 +294,7 @@ def main():
                 st.error(f"Failed to query directories: {e}")
 
         with sub_tab_create:
-            st.subheader("Provision New Account Identity")
+            st.markdown("### Provision New Account Identity")
             with st.form("new_user_form", clear_on_submit=True):
                 col1, col2 = st.columns(2)
                 with col1:
@@ -315,7 +315,7 @@ def main():
                         ["1-10 reports", "11-50 reports", "51-100 reports", "100+ reports"]
                     )
 
-                st.info("💡 Creating an identity bypasses primary email verification loops. It assigns them workspace access instantly.")
+                st.info("Creating an identity bypasses primary email verification loops. It assigns them workspace access instantly.")
                 submit = st.form_submit_button("Provision Access Credentials")
                 
                 if submit:
@@ -355,7 +355,7 @@ def main():
     # 📚 NOS & TRADES
     # ==========================================
     with tab_nos:
-        sub_tab_view, sub_tab_edit, sub_tab_delete = st.tabs(["👁️ View Database", "✍️ Update Content", "🗑️ Delete Content"])
+        sub_tab_view, sub_tab_edit, sub_tab_delete = st.tabs(["View Database", "Update Content", "Delete Content"])
 
         def _filter_rows(rows, query, fields=None):
             if not query:
@@ -381,7 +381,7 @@ def main():
             on_change=None,
             on_change_args=None,
         ):
-            search_query = st.text_input(f"🔎 {label} Search", placeholder="Type to filter...", key=search_key)
+            search_query = st.text_input(f"{label} Search", placeholder="Type to filter...", key=search_key)
             filtered_rows = _filter_rows(rows, search_query, search_fields)
             if not filtered_rows:
                 st.info(none_message)
@@ -433,7 +433,7 @@ def main():
                 st.info("No trades available.")
             elif view_table == "Trades":
                 search_query = st.text_input(
-                    "🔍 Search Trades",
+                    "Search Trades",
                     placeholder="Type keywords, codes, descriptions...",
                     key="nos_view_trade_search",
                 )
@@ -470,7 +470,7 @@ def main():
                     st.session_state.nos_view_trade_name = selected_trade["name"]
                     rows = db.fetch_trade_levels(selected_trade["id"])
                     search_query = st.text_input(
-                        "🔍 Search Trade Levels",
+                        "Search Trade Levels",
                         placeholder="Type keywords, codes, descriptions...",
                         key="nos_view_level_search",
                     )
@@ -528,7 +528,7 @@ def main():
                         st.session_state.nos_view_trade_level_label = selected_level.get("display_name") or f"Level {selected_level['level']}"
                         rows = db.fetch_units_by_trade_level(selected_level["id"])
                         search_query = st.text_input(
-                            "🔍 Search Units",
+                            "Search Units",
                             placeholder="Type keywords, codes, descriptions...",
                             key="nos_view_unit_search",
                         )
@@ -607,7 +607,7 @@ def main():
                             st.session_state.nos_view_unit_label = selected_unit["title"]
                             rows = db.fetch_learning_outcomes_by_unit(selected_unit["id"])
                             search_query = st.text_input(
-                                "🔍 Search Learning Outcomes",
+                                "Search Learning Outcomes",
                                 placeholder="Type keywords, codes, descriptions...",
                                 key="nos_view_lo_search",
                             )
@@ -706,7 +706,7 @@ def main():
                                 st.session_state.nos_view_lo_label = selected_lo["description"]
                                 pcs = db.fetch_performance_criteria_by_lo(selected_lo["id"])
                                 search_query = st.text_input(
-                                    "🔍 Search Performance Criteria",
+                                    "Search Performance Criteria",
                                     placeholder="Type keywords, codes, descriptions...",
                                     key="nos_view_pc_search",
                                 )
@@ -717,7 +717,7 @@ def main():
                                 st.dataframe(filtered_rows, width="stretch", hide_index=True)
 
         with sub_tab_edit:
-            st.subheader("Update National Standards Content")
+            st.markdown("### Update National Standards Content")
 
             update_modes = ["Trade", "Level", "Unit", "Learning Outcome", "Performance Criteria"]
             selected_mode = st.radio(
@@ -908,7 +908,7 @@ def main():
                                 if st.form_submit_button("Update Trade"):
                                     success, err = db.update_trade_name(selected_trade["id"], new_trade_name)
                                     if success:
-                                        st.success("✅ Trade updated.")
+                                        st.success("Trade updated.")
                                         st.rerun()
                                     else:
                                         st.error(f"Trade update failed: {err}")
@@ -921,7 +921,7 @@ def main():
                                     if st.form_submit_button("Update Trade Level"):
                                         success, err = db.update_trade_level(selected_level["id"], new_level, new_display_name)
                                         if success:
-                                            st.success("✅ Trade level updated.")
+                                            st.success("Trade level updated.")
                                             st.rerun()
                                         else:
                                             st.error(f"Trade level update failed: {err}")
@@ -936,7 +936,7 @@ def main():
                                     if st.form_submit_button("Update Unit"):
                                         success, err = db.update_unit(selected_unit["id"], new_unit_code, new_unit_title)
                                         if success:
-                                            st.success("✅ Unit updated.")
+                                            st.success("Unit updated.")
                                             st.rerun()
                                         else:
                                             st.error(f"Unit update failed: {err}")
@@ -951,7 +951,7 @@ def main():
                                     if st.form_submit_button("Update Learning Outcome"):
                                         success, err = db.update_learning_outcome(selected_lo["id"], new_lo_num, new_lo_desc)
                                         if success:
-                                            st.success("✅ Learning outcome updated.")
+                                            st.success("Learning outcome updated.")
                                             st.rerun()
                                         else:
                                             st.error(f"Learning outcome update failed: {err}")
@@ -966,7 +966,7 @@ def main():
                                     if st.form_submit_button("Update Performance Criteria"):
                                         success, err = db.update_performance_criterion(selected_pc["id"], new_pc_code, new_pc_desc)
                                         if success:
-                                            st.success("✅ Performance criteria updated.")
+                                            st.success("Performance criteria updated.")
                                             st.rerun()
                                         else:
                                             st.error(f"Performance criteria update failed: {err}")
@@ -975,8 +975,8 @@ def main():
 
         with sub_tab_delete:
             if st.session_state.pop("nos_delete_success", False):
-                st.success("✅ NOS content deleted successfully.")
-            st.subheader("Danger Zone: Remove NOS Content")
+                st.success("NOS content deleted successfully.")
+            st.markdown("### Danger Zone: Remove NOS Content")
             st.warning(
                 "Deleting a trade will remove its trade levels and units through database cascades. "
                 "Deleting a single level will remove its units, learning outcomes, and performance criteria first, then the level."
@@ -994,7 +994,7 @@ def main():
                 st.info("No trades available to delete.")
             else:
                 trade_search = st.text_input(
-                    "🔎 Trade Search",
+                    "Trade Search",
                     placeholder="Type to filter trades...",
                     key="delete_trade_search",
                 )
@@ -1024,7 +1024,7 @@ def main():
                     if delete_scope == "Single Trade Level":
                         trade_levels = db.fetch_trade_levels(selected_trade["id"])
                         level_search = st.text_input(
-                            "🔎 Level Search",
+                            "Level Search",
                             placeholder="Type to filter levels...",
                             key="delete_level_search",
                         )
@@ -1116,7 +1116,7 @@ def main():
     # 💬 PRODUCT FEEDBACK
     # ==========================================
     with tab_feedback:
-        st.subheader("System Product & UX Feedback Logs")
+        st.markdown("### Product & UX Feedback")
         st.write("UX review logs generated natively by assessors using the portal.")
 
         try:
@@ -1137,7 +1137,7 @@ def main():
                     
                     flat_feedback.append({
                         "Date": display_date,
-                        "Rating": "👍 Helpful" if row.get('rating') == 1 else "👎 Needs Improvement",
+                        "Rating": "Helpful" if row.get('rating') == 1 else "Needs Improvement",
                         "Comment": row.get('comment') or "",
                         "Page Source": row.get('source_page', '').replace('_', ' ').title() if row.get('source_page') else "",
                         "Assessor Role": row.get('assessor_role') or "N/A",
@@ -1147,13 +1147,13 @@ def main():
 
                 # Calculate Feedback Analytics
                 f_total = len(flat_feedback)
-                f_positive = sum(1 for f in flat_feedback if f['Rating'] == "👍 Helpful")
-                f_negative = sum(1 for f in flat_feedback if f['Rating'] == "👎 Needs Improvement")
+                f_positive = sum(1 for f in flat_feedback if f['Rating'] == "Helpful")
+                f_negative = sum(1 for f in flat_feedback if f['Rating'] == "Needs Improvement")
 
                 c1, c2, c3 = st.columns(3)
                 c1.metric("Received Feedback Logs", f_total)
-                c2.metric("Helpful Reviews (👍)", f_positive)
-                c3.metric("Review Interventions (👎)", f_negative)
+                c2.metric("Helpful Reviews", f_positive)
+                c3.metric("Review Interventions", f_negative)
 
                 st.divider()
 
@@ -1175,7 +1175,7 @@ def main():
             else:
                 st.info("No user feedback records available in system database.")
                 
-            if st.button("🔄 Refresh Feedback Logs"):
+            if st.button("Refresh Feedback Logs"):
                 st.rerun()
                 
         except Exception as e:

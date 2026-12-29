@@ -11,8 +11,15 @@ from prompt_builders import build_personal_statement_prompt
 # Criteria selection is now handled by components.render_nos_selection
 
 def main():
-    st.title("✍️ Personal Statement of Competence")
-    st.info("This tool helps students generate a professional narrative of their achievements based on NSQ standards.")
+    st.markdown(
+        """
+        <div class="qa-form-header">
+            <h1>Personal Statement of Competence</h1>
+            <p>Generate a professional first-person narrative of achievement from your reflection notes.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     # 1. Context Selection
     trade_id = st.session_state.get('selected_trade_id')
@@ -27,17 +34,15 @@ def main():
     target_model = st.session_state.get('target_model')
     credential_source = "your BYOK" if st.session_state.get('using_byok', False) else "the internal platform key"
 
-    # 2. Input Section
-    with st.container(border=True):
-        col1, col2 = st.columns(2)
-        with col1:
-            raw_student_name = st.text_input("Student Full Name", placeholder="e.g. John Doe")
-            student_name = sanitize_text_input(raw_student_name, 100)
-        with col2:
-            statement_date = st.date_input("Statement Date", datetime.date.today())
+    st.markdown("### Step 1: Student Info")
+    col1, col2 = st.columns(2)
+    with col1:
+        raw_student_name = st.text_input("Student Full Name", placeholder="e.g. John Doe")
+        student_name = sanitize_text_input(raw_student_name, 100)
+    with col2:
+        statement_date = st.date_input("Statement Date", datetime.date.today())
 
-    st.markdown("---")
-    st.subheader("Step 1: What did you achieve?")
+    st.markdown("### Step 2: Competency Mapping")
     
     # Fetch NOS data for selection
     nos_data = db.fetch_nested_nos(trade_level_id=trade_level_id, trade_id=trade_id)
@@ -52,21 +57,18 @@ def main():
     else:
         st.error("No competency data found for the selected trade.")
 
-    st.markdown("---")
-    st.subheader("Step 2: Your Reflection")
-    with st.container(border=True):
-        raw_reflection = st.text_area(
-            "Describe what you did in your own words:",
-            placeholder="e.g. I worked on a Dell Optiplex. I had to replace the RAM because the computer was beeping. I used a screwdriver and wore my wrist strap...",
-            height=200
-        )
+    st.markdown("### Step 3: Reflection Notes")
+    raw_reflection = st.text_area(
+        "Describe what you did in your own words:",
+        placeholder="e.g. I worked on a Dell Optiplex. I had to replace the RAM because the computer was beeping. I used a screwdriver and wore my wrist strap...",
+        height=200
+    )
     reflection = sanitize_notes_input(raw_reflection, 2000)
 
     selected_pcs = st.session_state.get('student_selected_pcs', [])
     st.info(f"Selected: {len(selected_pcs)} Performance Criteria")
 
-    st.markdown("---")
-    st.subheader("Step 3: Generate Statement")
+    st.markdown("### Step 4: Generate Statement")
     
     # Paywall Check
     role = st.session_state.get('user_role')
@@ -94,19 +96,19 @@ def main():
     if is_out_of_credits:
         platform_quota = st.session_state.get('_ai_policy', {}).get('platform_quota')
         if tier != 'free' and platform_quota == 0:
-            st.warning("🔑 Your plan requires your own AI key. Add a key in the sidebar to generate statements.")
+            st.warning("Your plan requires your own AI key. Add a key in the sidebar to generate statements.")
         else:
             selar_base = get_secret(["payments", "selar_link"], "payments__selar_link") or "https://selar.com/nsqassessment-platformpass"
             selar_lifetime_base = get_secret(["payments", "selar_lifetime_link"], "payments__selar_lifetime_link") or "https://selar.com/nsqassessment-lifetime"
             user_email = st.session_state.user_session.email
             upgrade_link = f"{selar_base}?email={user_email}"
             lifetime_upgrade_link = f"{selar_lifetime_base}?email={user_email}"
-            st.warning("⚠️ You have 0 credits remaining. Upgrade to continue generating statements.")
+            st.warning("You have 0 credits remaining. Upgrade to continue generating statements.")
             col_up1, col_up2 = st.columns(2)
             with col_up1:
-                st.link_button("🚀 Upgrade to Platform Pass", upgrade_link, width='stretch')
+                st.link_button("Upgrade to Platform Pass", upgrade_link, width='stretch')
             with col_up2:
-                st.link_button("💎 Get Lifetime Tier", lifetime_upgrade_link, width='stretch')
+                st.link_button("Get Lifetime Tier", lifetime_upgrade_link, width='stretch')
 
     if st.button("Generate My Statement", type="primary", disabled=is_out_of_credits):
         if not reflection:
@@ -115,14 +117,14 @@ def main():
             st.error("Please select at least one PC that you achieved.")
         elif not keys: # Check if keys list is empty
             if tier == 'free':
-                st.error("⛔ Internal AI key missing. Contact administrator.")
+                st.error("Internal AI key missing. Contact administrator.")
             else:
                 st.warning("Please enter your AI API key in the sidebar.")
         else:
             st.session_state.pop("fb_submitted_personal_statement", None)
             with st.status("Crafting Personal Statement...", expanded=True) as status:
-                st.write(f"🔑 Using {credential_source}.")
-                st.write("🧵 Weaving reflection notes with competency standards...")
+                st.write(f"Using {credential_source}.")
+                st.write("Weaving reflection notes with competency standards...")
                 trade_context = st.session_state.get("selected_trade_level_name") or st.session_state.get("selected_trade_name") or 'the specific trade'
                 prompt_bundle = build_personal_statement_prompt(
                     student_name=student_name,
@@ -135,7 +137,7 @@ def main():
                 system_prompt = prompt_bundle["system_prompt"]
                 user_prompt = prompt_bundle["user_prompt"]
 
-                st.write(f"🧠 Prompting {provider} ({target_model})...")
+                st.write(f"Prompting {provider} ({target_model})...")
                 ai_statement = validate_and_generate(
                     provider=provider,
                     model_name=target_model,
@@ -148,7 +150,7 @@ def main():
                     st.error(ai_statement)
                 else:
                     ai_statement = normalize_inline_mapping_lo_prefix(ai_statement)
-                    st.write("📝 Finalizing first-person perspective and mapping summary...")
+                    st.write("Finalizing first-person perspective and mapping summary...")
                     # Generate mapping summary just like dashboard.py
                     summary_block = "\n\n----- SUMMARY OF CRITERIA COVERED -----\n\n"
                     u_dict = {}
@@ -176,16 +178,15 @@ def main():
                             st.session_state.ai_quota_used = st.session_state.get("ai_quota_used", 0) + 1
                     
                     st.session_state.current_generated_statement = ai_statement + summary_block
-                    status.update(label="✅ Personal Statement Crafted!", state="complete", expanded=False)
+                    status.update(label="Personal Statement Crafted!", state="complete", expanded=False)
 
-    st.caption("⚠️ **Disclaimer:** AI can make mistakes. Please verify that the generated statement accurately reflects your reflection notes.")
+    st.caption("**Disclaimer:** AI can make mistakes. Please verify that the generated statement accurately reflects your reflection notes.")
     if st.session_state.get('current_generated_statement'):
         db.render_feedback_widget("personal_statement")
 
     # 4. Display Result and Save Logic
     if 'current_generated_statement' in st.session_state:
-        st.markdown("---")
-        st.subheader("Preview of Your Statement")
+        st.markdown("### Preview of Your Statement")
         st.write(st.session_state.current_generated_statement)
         
         # Check lock states
@@ -214,7 +215,7 @@ def main():
         col_save, col_download = st.columns(2)
         with col_save:
             is_saving = st.session_state.get('saving_statement', False)
-            if st.button("💾 Save to My Portfolio", disabled=is_saving):
+            if st.button("Save to My Portfolio", disabled=is_saving):
                 st.session_state.saving_statement = True
                 st.rerun()
         
@@ -225,4 +226,4 @@ def main():
                 st.session_state.current_generated_statement, 
                 selected_pcs=selected_pcs
             )
-            st.download_button("📥 Download Word (.docx)", doc_bytes, f"Statement_{student_name}.docx")
+            st.download_button("Download Word (.docx)", doc_bytes, f"Statement_{student_name}.docx")

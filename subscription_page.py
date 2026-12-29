@@ -12,7 +12,15 @@ def main():
         }
     )
 
-    st.title("💳 My Subscription")
+    st.markdown(
+        """
+        <div class="qa-form-header">
+            <h1>My Subscription</h1>
+            <p>Review your plan, credits, and available upgrades.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     user_role = st.session_state.get('user_role', 'assessor')
     assessor_name = st.session_state.get('assessor_full_name', 'Jibril Dauda Muhammad')
@@ -36,9 +44,8 @@ def main():
     credit_150_link = f"{credit_150}?email={user_email}" if credit_150 else None
     credit_400_link = f"{credit_400}?email={user_email}" if credit_400 else None
     
-    st.markdown("---")
-    st.subheader("Account Summary")
-    st.caption(f"{assessor_name} | {user_role.capitalize()}")
+    st.markdown("### Account Summary")
+    st.caption(assessor_name)
 
     col_a, col_b = st.columns(2)
     with col_a:
@@ -66,8 +73,7 @@ def main():
         )
 
     if user_role != "admin" and current_tier != "platform_pass":
-        st.markdown("---")
-        st.subheader("⚡ Buy AI Credit Packs")
+        st.markdown("### Buy AI Credit Packs")
         st.caption("Prepaid reports. Purchase once and your credits are applied to your account.")
         col_c1, col_c2, col_c3 = st.columns(3)
         with col_c1:
@@ -81,8 +87,7 @@ def main():
                 st.link_button("₦10,000 — 400 Reports", credit_400_link, width='stretch')
 
     if user_role != "admin":
-        st.markdown("---")
-        st.subheader("Quick Support")
+        st.markdown("### Quick Support")
         st.link_button("WhatsApp Support", "https://wa.me/2348184018469", width="stretch")
         st.link_button("Email Support", "mailto:muhammadjibrildauda@gmail.com", width="stretch")
 
@@ -92,8 +97,7 @@ def main():
         return # Superadmins don't need further subscription details.
 
     if current_tier == 'platform_pass':
-        st.markdown("---")
-        st.subheader("Subscription Status")
+        st.markdown("### Subscription Status")
         
         if subscription_start_date_str:
             try:
@@ -116,7 +120,7 @@ def main():
                     with col_r1:
                         st.link_button("Renew Platform Pass Now", upgrade_link, type="primary", width="stretch")
                     with col_r2:
-                        st.link_button("💎 Upgrade to Lifetime", lifetime_upgrade_link, type="secondary", width="stretch")
+                        st.link_button("Upgrade to Lifetime", lifetime_upgrade_link, type="secondary", width="stretch")
                 else:
                     st.success("Your Platform Pass is active!")
                     st.info("Platform Pass gives you app access with your own AI key. Add your key in the sidebar to generate reports.")
@@ -127,28 +131,40 @@ def main():
                         st.info("Your subscription is due to expire very soon!")
 
                 # --- Upgrade / Downgrade options always visible for platform_pass users ---
-                st.markdown("---")
-                st.subheader("Change Plan")
+                st.markdown("### Change Plan")
                 col_a1, col_a2 = st.columns(2)
                 with col_a1:
-                    st.link_button("💎 Upgrade to Lifetime (₦10,000 One-time)", lifetime_upgrade_link, type="primary", width="stretch")
+                    st.link_button("Upgrade to Lifetime (₦10,000 One-time)", lifetime_upgrade_link, type="primary", width="stretch")
                 with col_a2:
-                    if st.button("⬇️ Downgrade to Free", type="secondary", width="stretch"):
-                        success, err = db.upgrade_org_tier(org_id, 'free')
-                        if success:
-                            st.session_state['subscription_tier'] = 'free'
-                            balance_loaded, credit_snapshot = db.refresh_ai_credit_balance(org_id)
-                            if balance_loaded:
-                                st.session_state['free_credits_remaining'] = credit_snapshot['free_credits_remaining']
-                                st.session_state['purchased_credits_remaining'] = credit_snapshot['purchased_credits_remaining']
-                                st.session_state['credits_balance'] = credit_snapshot['credits_balance']
-                                st.session_state['free_credits_reset_at'] = credit_snapshot['free_credits_reset_at']
-                                st.toast("Downgraded to Free plan. Your 5 free reports are available.")
+                    if st.session_state.get("confirm_downgrade_active"):
+                        st.warning("Downgrading to Free removes Platform Pass access. Continue?")
+                        c1, c2 = st.columns(2)
+                        if c1.button("Yes, Downgrade", type="primary"):
+                            success, err = db.upgrade_org_tier(org_id, 'free')
+                            if success:
+                                st.session_state['subscription_tier'] = 'free'
+                                balance_loaded, credit_snapshot = db.refresh_ai_credit_balance(org_id)
+                                if balance_loaded:
+                                    st.session_state['free_credits_remaining'] = credit_snapshot['free_credits_remaining']
+                                    st.session_state['purchased_credits_remaining'] = credit_snapshot['purchased_credits_remaining']
+                                    st.session_state['credits_balance'] = credit_snapshot['credits_balance']
+                                    st.session_state['free_credits_reset_at'] = credit_snapshot['free_credits_reset_at']
+                                    st.session_state.confirm_downgrade_active = False
+                                    st.toast("Downgraded to Free plan.")
+                                    st.rerun()
+                                else:
+                                    st.session_state.confirm_downgrade_active = False
+                                    st.error("Plan downgraded, but the credit balance could not be refreshed. Please try again.")
                             else:
-                                st.error(f"Plan downgraded, but the credit balance could not be refreshed: {credit_snapshot}")
+                                st.session_state.confirm_downgrade_active = False
+                                st.error("Could not downgrade your plan. Please try again.")
+                        if c2.button("Cancel"):
+                            st.session_state.confirm_downgrade_active = False
                             st.rerun()
-                        else:
-                            st.error(f"Failed to downgrade: {err}")
+                    else:
+                        if st.button("Downgrade to Free", type="secondary", width="stretch"):
+                            st.session_state.confirm_downgrade_active = True
+                            st.rerun()
 
             except ValueError:
                 st.warning("Could not parse subscription start date. Please contact support.")
@@ -156,14 +172,12 @@ def main():
             st.warning("Subscription start date not found. Please contact support.")
 
     elif current_tier == 'lifetime':
-        st.markdown("---")
-        st.subheader("Subscription Status")
-        st.success("🎉 You are on the **Lifetime Tier**! You have permanent access to all features.")
+        st.markdown("### Subscription Status")
+        st.success("You are on the **Lifetime Tier**! You have permanent access to all features.")
         st.info("Your access never expires. Use your own AI key for unlimited generations, or rely on unlimited platform AI fallback. Thank you for your one-time purchase!")
 
     elif current_tier == 'free':
-        st.markdown("---")
-        st.subheader("Upgrade Your Plan")
+        st.markdown("### Upgrade Your Plan")
         reset_date = str(free_credits_reset_at)[:10] if free_credits_reset_at else "not scheduled"
         st.info(
             f"Free reports: {free_credits}/5 (next refill {reset_date}). "
@@ -178,9 +192,8 @@ def main():
         
         col_up1, col_up2 = st.columns(2)
         with col_up1:
-            st.link_button("🚀 Upgrade to Platform Pass (₦3,500/mo)", upgrade_link, type="primary", width="stretch")
+            st.link_button("Upgrade to Platform Pass (₦3,500/mo)", upgrade_link, type="primary", width="stretch")
         with col_up2:
-            st.link_button("💎 Get Lifetime Tier (₦10,000 One-time)", lifetime_upgrade_link, type="secondary", width="stretch")
+            st.link_button("Get Lifetime Tier (₦10,000 One-time)", lifetime_upgrade_link, type="secondary", width="stretch")
             
-    st.markdown("---")
-    st.caption("For enterprise solutions or custom plans, please contact sales.")
+    st.caption("Need help choosing a plan? Contact support.")

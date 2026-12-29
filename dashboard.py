@@ -30,7 +30,15 @@ def main():
     )
 
     # --- UI DESIGN ---
-    st.title("📝 NSQ Report Generator")
+    st.markdown(
+        """
+        <div class="qa-form-header">
+            <h1>NSQ Report Generator</h1>
+            <p>Turn field observation notes into a standard-compliant NSQ report.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
     
     trade_id = st.session_state.get('selected_trade_id')
     trade_level_id = st.session_state.get('selected_trade_level_id')
@@ -77,21 +85,20 @@ def main():
         return
 
     # 3. UI Section
-    st.markdown("#### Step 1: Student & Session Info")
-    with st.expander("Step 1: Details", expanded=True):
-        col1, col2 = st.columns(2)
-        with col1:
-            raw_student_name = st.text_input("Candidate Name", key="dash_candidate_name")
-            student_name = sanitize_text_input(raw_student_name, 100)
-            assessment_date = st.date_input("Assessment Date", datetime.date.today(), key="dash_assessment_date")
-        with col2:
-            raw_time_frame = st.text_input("Timeline", placeholder="e.g. 9:00AM – 12:00PM", key="dash_timeline")
-            time_frame = sanitize_text_input(raw_time_frame, 100)
-            raw_atmosphere = st.text_area("Atmospheric Details", key="dash_atmosphere")
-            atmosphere = sanitize_notes_input(raw_atmosphere, 500)
+    st.markdown("### Step 1: Student Info")
+    col1, col2 = st.columns(2)
+    with col1:
+        raw_student_name = st.text_input("Candidate Name", key="dash_candidate_name")
+        student_name = sanitize_text_input(raw_student_name, 100)
+        assessment_date = st.date_input("Assessment Date", datetime.date.today(), key="dash_assessment_date")
+    with col2:
+        raw_time_frame = st.text_input("Timeline", placeholder="e.g. 9:00AM – 12:00PM", key="dash_timeline")
+        time_frame = sanitize_text_input(raw_time_frame, 100)
+        raw_atmosphere = st.text_area("Atmospheric Details", key="dash_atmosphere")
+        atmosphere = sanitize_notes_input(raw_atmosphere, 500)
 
     
-    st.markdown("#### Step 2: Select Performance Criteria")
+    st.markdown("### Step 2: Competency Mapping")
 
     trade_id = st.session_state.get('selected_trade_id')
     trade_level_id = st.session_state.get('selected_trade_level_id')
@@ -102,7 +109,7 @@ def main():
     else:
         # --- ADMIN-ONLY: Assessment Templates ---
         if role == 'admin':
-            st.markdown("##### 📋 Assessment Templates (Admin Only)")
+            st.markdown("##### Assessment Templates (Admin Only)")
             templates = db.fetch_assessment_templates(trade_id=trade_id, trade_level_id=trade_level_id)
             if templates:
                 template_names = {t['id']: t['name'] for t in templates}
@@ -135,7 +142,7 @@ def main():
         if role == 'admin':
             current_selected = st.session_state.get('current_selected_pcs', [])
             if current_selected:
-                with st.expander("💾 Save Current Selection as Template"):
+                with st.expander("Save Current Selection as Template"):
                     template_name = st.text_input("Template Name", key="save_template_name")
                     if st.button("Save Template", key="save_template_btn"):
                         if template_name.strip():
@@ -154,17 +161,15 @@ def main():
                         else:
                             st.error("Template name is required.")
 
-    st.markdown("#### Step 3: Observation Notes")
+    st.markdown("### Step 3: Observation Notes")
 
-    with st.expander("📋 Writing Effective Observation Notes — click to expand", expanded=False):
+    with st.expander("Writing Effective Observation Notes — click to expand", expanded=False):
         st.markdown("""
-**The Golden Rule:** Write *what the candidate physically did*, not *what they said or explained*.
-
-The AI maps observation notes to Performance Criteria using **physical evidence only**. Notes written as verbal explanations will produce fewer supported criteria.
+**The Golden Rule:** Write *what the candidate physically did*, not what they said or explained. Notes written as verbal explanations will produce fewer supported criteria.
 
 ---
 
-**✅ USE — Physical action verbs:**
+**Use — physical action verbs**
 
 | Formula | Example |
 |---------|---------|
@@ -172,31 +177,28 @@ The AI maps observation notes to Performance Criteria using **physical evidence 
 | `[Name] + [CLI command] + [device] + [result]` | *"He typed `copy run start` on the router to save the running configuration."* |
 | `[Name] + [physical interaction] + [hardware] + [observation]` | *"She crimped the RJ45 connector and tested continuity with the cable tester — all 8 pins passed."* |
 
-**Good action verbs:** *executed, configured, ran, typed, connected, verified, adjusted, captured, inspected, measured, documented, deployed, installed, pinged, uploaded, downloaded, backed up, assigned, enabled, disabled, tested*
+Common verbs: *configured, ran, typed, connected, verified, tested, measured, installed, deployed, documented.*
 
 ---
 
-**❌ AVOID — These will NOT be counted as evidence:**
+**Avoid — these are NOT counted as evidence**
 
 | Phrase type | Example (avoid this) |
 |-------------|----------------------|
 | Explanations | *"He explained that VLANs are used for segmentation..."* |
 | Mentions | *"She mentioned that WPA2 is more secure than WEP..."* |
 | Verbal statements | *"He said following the OSI model is a good approach..."* |
-| Discussions | *"They discussed the importance of automated backups..."* |
 | Passive knowledge | *"He talked about how DHCP pools work..."* |
-
-**Simple test:** Can you *see* the candidate doing this action? If yes → write it. If it was only spoken → skip it or reframe as a physical demo (e.g., *"He demonstrated DHCP troubleshooting steps on the CLI by..."*).
         """)
 
     st.info("""
-**💡 Quick Formula:** `[Name]` + **[action verb]** + `[specific tool/CLI/component]` + `[specific result]`
+**Quick Formula:** `[Name]` + **[action verb]** + `[specific tool/CLI/component]` + `[specific result]`
 *Example: "He ran `show ip interface brief` on R1 and verified all interfaces were up/up."*
     """)
 
     # --- ADMIN-ONLY: Evidence Matrix Auto-Mapper ---
     if role == 'admin':
-        if st.button("✨ Suggest PCs from Notes", key="suggest_pcs_btn"):
+        if st.button("Suggest PCs from Notes", key="suggest_pcs_btn"):
             current_notes = st.session_state.get('observation_notes_input', '')
             if not current_notes.strip():
                 st.warning("Please enter observation notes first (Step 3).")
@@ -273,11 +275,11 @@ STRICT NSQ EVIDENCE MATCHING RULES:
     practical_pcs_count = len(selected_pcs) - knowledge_pcs_count
 
     if knowledge_pcs_count > 0:
-        st.info(f"Selected: {len(selected_pcs)} Performance Criteria ({practical_pcs_count} Practical 🔧, {knowledge_pcs_count} Oral Q&A 📚)")
+        st.info(f"Selected: {len(selected_pcs)} Performance Criteria ({practical_pcs_count} Practical, {knowledge_pcs_count} Oral Q&A)")
     else:
         st.info(f"Selected: {len(selected_pcs)} Performance Criteria")
 
-    st.markdown("#### Step 4: Report Mode")
+    st.markdown("### Step 4: Report Mode")
     report_mode = st.radio(
         "Select Generation Mode",
         options=["Criteria guidance (Default)", "Evidence-only"],
@@ -304,11 +306,11 @@ STRICT NSQ EVIDENCE MATCHING RULES:
 
         platform_quota = st.session_state.get('_ai_policy', {}).get('platform_quota')
         if tier != 'free' and platform_quota == 0:
-            st.warning("🔑 Your plan requires your own AI key. Add a key in the sidebar to generate reports.")
+            st.warning("Your plan requires your own AI key. Add a key in the sidebar to generate reports.")
         else:
-            st.warning("⚠️ You have 0 AI credits remaining. Buy a credit pack or upgrade to continue.")
+            st.warning("You have 0 AI credits remaining. Buy a credit pack or upgrade to continue.")
 
-            st.markdown("**⚡ Quick AI Credit Packs**")
+            st.markdown("**Quick AI Credit Packs**")
             col_c1, col_c2, col_c3 = st.columns(3)
             with col_c1:
                 if credit_20_link:
@@ -323,24 +325,24 @@ STRICT NSQ EVIDENCE MATCHING RULES:
             st.markdown("**Or Upgrade Your Plan**")
             col_up1, col_up2 = st.columns(2)
             with col_up1:
-                st.link_button("🚀 Upgrade to Platform Pass", upgrade_link, width='stretch')
+                st.link_button("Upgrade to Platform Pass", upgrade_link, width='stretch')
             with col_up2:
-                st.link_button("💎 Get Lifetime Tier", lifetime_upgrade_link, width='stretch')
+                st.link_button("Get Lifetime Tier", lifetime_upgrade_link, width='stretch')
 
-    if st.button("Generate & Finalize Report", disabled=is_out_of_credits):
+    if st.button("Generate & Finalize Report", disabled=is_out_of_credits, type="primary"):
         current_time = time.time()
         time_passed = current_time - st.session_state.last_request_time
  
         if not dev_mode and time_passed < 10:
-            st.warning(f"🕒 Rate Limit Protection: Wait {int(10 - time_passed)}s.")
+            st.warning(f"Rate Limit Protection: Wait {int(10 - time_passed)}s.")
         elif not student_name.strip():
-            st.error("⚠️ **Candidate Name** is required. Please fill in Step 1 before generating.")
+            st.error("**Candidate Name** is required. Please fill in Step 1 before generating.")
         elif not time_frame.strip():
-            st.error("⚠️ **Timeline** is required. Please fill in Step 1 before generating (e.g. 9:00AM – 12:00PM).")
+            st.error("**Timeline** is required. Please fill in Step 1 before generating (e.g. 9:00AM – 12:00PM).")
         elif not atmosphere.strip():
-            st.error("⚠️ **Atmospheric Details** is required. Please describe the session environment in Step 1.")
+            st.error("**Atmospheric Details** is required. Please describe the session environment in Step 1.")
         elif not learning_moment.strip():
-            st.error("⚠️ **Observation Notes** (Step 3) cannot be empty. Describe what the candidate did during the session.")
+            st.error("**Observation Notes** (Step 3) cannot be empty. Describe what the candidate did during the session.")
         elif not selected_pcs:
             st.warning("Please select at least one Performance Criterion above.")
         elif not dev_mode and not keys: # Check if keys list is empty
@@ -354,8 +356,8 @@ STRICT NSQ EVIDENCE MATCHING RULES:
                 st.session_state.pop(key, None)
             st.session_state.last_request_time = current_time
             with st.status(f"Using {provider} ({target_model}) to synthesize...", expanded=True) as status:
-                st.write(f"🔑 Using {credential_source}.")
-                st.write("🔍 Preparing assessment context and mapping criteria...")
+                st.write(f"Using {credential_source}.")
+                st.write("Preparing assessment context and mapping criteria...")
                 
                 unique_units = list(set([pc.split(' - ')[0] for pc in selected_pcs]))
                 unit_header_info = "\n".join(unique_units)
@@ -390,7 +392,7 @@ STRICT NSQ EVIDENCE MATCHING RULES:
                 elif mode_param == "evidence_only":
                     if pcs_for_prompt:
                         # Two-pass: classify PCs first, then write — reliable for both flash and flash-lite.
-                        st.write("🔍 Mapping evidence to criteria (pass 1 of 2)...")
+                        st.write("Mapping evidence to criteria (pass 1 of 2)...")
                         mapping_bundle = build_evidence_mapping_prompt(trade_context, learning_moment, pcs_for_prompt)
                         mapping_raw = validate_and_generate(
                             provider=provider,
@@ -414,12 +416,12 @@ STRICT NSQ EVIDENCE MATCHING RULES:
                         )
                         narrative_system_prompt = narrative_bundle["system_prompt"]
                         narrative_user_prompt = narrative_bundle["user_prompt"]
-                        st.write("✍️ Writing narrative from evidenced criteria (pass 2 of 2)...")
+                        st.write("Writing narrative from evidenced criteria (pass 2 of 2)...")
                     else:
                         # With only knowledge PCs selected, generate the report from notes without mapping criteria.
                         narrative_system_prompt = system_prompt
                         narrative_user_prompt = user_prompt
-                        st.write("✍️ Writing the observation narrative from the notes...")
+                        st.write("Writing the observation narrative from the notes...")
 
                     ai_narrative = validate_and_generate(
                         provider=provider,
@@ -429,7 +431,7 @@ STRICT NSQ EVIDENCE MATCHING RULES:
                         system_prompt=narrative_system_prompt,
                     )
                 else:
-                    st.write(f"🤖 Transmitting to {provider} for synthesis...")
+                    st.write(f"Transmitting to {provider} for synthesis...")
                     ai_narrative = validate_and_generate(
                         provider=provider, 
                         model_name=target_model, 
@@ -442,7 +444,7 @@ STRICT NSQ EVIDENCE MATCHING RULES:
                     st.error(ai_narrative)
                 else:
                     ai_narrative = normalize_pc_mappings(ai_narrative, practical_pcs)
-                    st.write("📊 Categorizing criteria and generating summary block...")
+                    st.write("Categorizing criteria and generating summary block...")
                     sections = split_report_sections(ai_narrative)
                     narrative_body = sections["narrative"]
 
@@ -503,7 +505,7 @@ STRICT NSQ EVIDENCE MATCHING RULES:
                     st.session_state['current_assessment_report'] = full_report_text
 
                     # Attempt Database Save
-                    st.write("💾 Finalizing report and saving to Database...")
+                    st.write("Finalizing report and saving to Database...")
                     active_units = list(dict.fromkeys([
                         pc.split(' - ')[0].strip()
                         for pc in (pcs_for_export_and_tracking or selected_pcs)
@@ -521,13 +523,13 @@ STRICT NSQ EVIDENCE MATCHING RULES:
                     )
                     
                     if success:
-                        st.success("✅ SUCCESS: Report saved to Database!")
+                        st.success("SUCCESS: Report saved to Database!")
                         
                         # --- AUTO-TRACK PORTFOLIO PROGRESS (admin-only) ---
                         if role == 'admin':
                             report_id = result.get('id') if isinstance(result, dict) else None
                             if report_id and pcs_for_export_and_tracking:
-                                st.write("🔄 Auto-tracking PC progress for student portfolio...")
+                                st.write("Auto-tracking PC progress for student portfolio...")
                                 found, tracked_count, track_err = db.auto_track_portfolio_progress(
                                     student_name=student_name,
                                     trade_id=trade_id,
@@ -543,10 +545,12 @@ STRICT NSQ EVIDENCE MATCHING RULES:
                                     if track_err:
                                         st.error(track_err)
                             elif not pcs_for_export_and_tracking:
-                                st.info("ℹ️ No supported PCs to track for student portfolio.")
+                                st.info("No supported PCs to track for student portfolio.")
                     else:
-                        st.error(f"❌ DATABASE ERROR: {result}")
-                        st.warning("Verify that the 'assessment_reports' table contains a 'created_by' column.")
+                        if role == 'admin':
+                            st.error(f"Could not save the report. Database error: {result}")
+                        else:
+                            st.error("The report could not be saved. Please try again or contact support.")
 
                     st.markdown("### Preview")
                     st.info(full_report_text)
@@ -562,7 +566,7 @@ STRICT NSQ EVIDENCE MATCHING RULES:
                     
                     if knowledge_pcs:
                         c1, c2, c3 = st.columns(3)
-                        with c1: st.download_button("📥 Word (.docx)", data=doc_bytes, file_name=f"NSQ_{student_name}.docx")
+                        with c1: st.download_button("Word (.docx)", data=doc_bytes, file_name=f"NSQ_{student_name}.docx")
                         with c2: st.download_button("Download Text (.txt)", full_report_text, file_name=f"{student_name}.txt")
                         with c3:
                             oral_qa_bytes = export_oral_qa_to_word(
@@ -572,13 +576,13 @@ STRICT NSQ EVIDENCE MATCHING RULES:
                                 knowledge_pcs=knowledge_pcs,
                                 units_str=unit_codes_str
                             )
-                            st.download_button("📋 Oral Q&A (.docx)", data=oral_qa_bytes, file_name=f"ARF04A_Oral_QA_{student_name}.docx")
+                            st.download_button("Oral Q&A (.docx)", data=oral_qa_bytes, file_name=f"ARF04A_Oral_QA_{student_name}.docx")
                     else:
                         c1, c2 = st.columns(2)
-                        with c1: st.download_button("📥 Word (.docx)", data=doc_bytes, file_name=f"NSQ_{student_name}.docx")
+                        with c1: st.download_button("Word (.docx)", data=doc_bytes, file_name=f"NSQ_{student_name}.docx")
                         with c2: st.download_button("Download Text (.txt)", full_report_text, file_name=f"{student_name}.txt")
 
-    st.caption("⚠️ **Disclaimer:** AI can make mistakes. Please verify that the generated report accurately reflects your field observation notes.")
+    st.caption("**Disclaimer:** AI can make mistakes. Please verify that the generated report accurately reflects your field observation notes.")
     if st.session_state.get('current_assessment_report'):
         db.render_feedback_widget("dashboard")
 

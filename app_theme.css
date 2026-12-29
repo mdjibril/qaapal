@@ -58,6 +58,25 @@ a {
     color: var(--blue);
 }
 
+/* --- Worksheet form header --- */
+.qa-form-header {
+    border-bottom: 2px solid var(--rule-strong);
+    margin-bottom: 1.6rem;
+    padding-bottom: 1rem;
+}
+
+.qa-form-header h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin: 0 0 0.25rem;
+}
+
+.qa-form-header p {
+    color: var(--ink-soft);
+    font-size: 1rem;
+    margin: 0;
+}
+
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,
@@ -95,11 +114,12 @@ summary:focus-visible {
     color: var(--ink);
 }
 
-/* Sidebar container cards (the bordered containers) */
+/* Sidebar sections (flat, separated by hairlines) */
 [data-testid="stSidebar"] [data-testid="stVerticalBlockBorderWrapper"] {
-    background: var(--paper-tint);
-    border: 1px solid var(--rule);
-    border-radius: 8px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--rule);
+    border-radius: 0;
 }
 
 /* Sidebar radio (navigation) */
@@ -157,7 +177,8 @@ summary:focus-visible {
 /* --- Inputs --- */
 [data-testid="stTextInput"] input,
 .stTextArea textarea,
-[data-testid="stNumberInput"] input {
+[data-testid="stNumberInput"] input,
+[data-testid="stDateInput"] input {
     border: 1px solid var(--rule);
     border-radius: 8px;
     color: var(--ink);
@@ -166,7 +187,8 @@ summary:focus-visible {
 
 [data-testid="stTextInput"] input:focus,
 .stTextArea textarea:focus,
-[data-testid="stNumberInput"] input:focus {
+[data-testid="stNumberInput"] input:focus,
+[data-testid="stDateInput"] input:focus {
     border-color: var(--blue);
     box-shadow: 0 0 0 1px var(--blue);
 }

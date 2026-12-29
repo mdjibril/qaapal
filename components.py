@@ -70,7 +70,7 @@ def render_nos_selection(nos_data, prefix, persistent_set_key, result_list_key, 
     with col2:
         st.markdown("<br>", unsafe_allow_html=True)
         st.button(
-            "🗑️ Clear All Selections", 
+            "Clear All Selections", 
             on_click=clear_all_pcs_callback, 
             key=f"{select_key_prefix}_clear_pcs_btn"
         )
@@ -90,14 +90,24 @@ def render_nos_selection(nos_data, prefix, persistent_set_key, result_list_key, 
         )
         
         st.checkbox(
-            f"✅ Select All Performance Criteria for {unit_code}", 
+            f"Select All Performance Criteria for {unit_code}", 
             key=f"{prefix}unit_all_{selected_unit_key}",
             on_change=sync_unit_pcs,
             args=(selected_unit_key, nos_data[selected_unit_key], unit_code)
         )
         
+        filter_query = st.text_input(
+            "Filter criteria",
+            placeholder="Search PCs by keyword",
+            key=f"{prefix}pc_filter",
+        )
+
         for lo_key, pcs in nos_data[selected_unit_key].items():
             lo_id = lo_key.split(':')[0].replace("LO", "").strip()
+            if filter_query:
+                pcs = [pc for pc in pcs if filter_query.strip().lower() in str(pc).lower()]
+            if not pcs:
+                continue
             with st.expander(lo_key, expanded=True):
                 for pc in pcs:
                     pc_val = f"{unit_code} - {lo_id} - {pc}"

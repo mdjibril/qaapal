@@ -4,57 +4,18 @@ import dashboard, history, personal_statement, witness_statement, subscription_p
 from ai_utils import validate_and_generate
 from ai_policy import get_ai_access_policy
 from app_state import ensure_session_defaults
+from ui_theme import inject_theme
 
 APP_VERSION = "v1.1.0"
 
 st.set_page_config(
     page_title="NSQAssessment App | AI-Powered Reports",
-    page_icon="⚡", # You can use an emoji or a path to an image file
+    page_icon=":material/description:",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# --- Mobile-optimized responsive CSS ---
-st.markdown("""
-<style>
-/* Improve mobile responsiveness */
-@media screen and (max-width: 768px) {
-    /* Make buttons full-width on mobile */
-    .stButton > button,
-    .stDownloadButton > button,
-    .stFormSubmitButton > button {
-        width: 100%;
-    }
-
-    /* Reduce padding on mobile */
-    .block-container {
-        padding-left: 1rem;
-        padding-right: 1rem;
-        padding-top: 1rem;
-    }
-
-    /* Make text inputs larger touch targets */
-    .stTextInput input,
-    .stTextArea textarea {
-        font-size: 16px !important;
-    }
-
-    /* Stack columns on mobile */
-    [data-testid="column"] {
-        width: 100% !important;
-        min-width: 100% !important;
-    }
-}
-
-/* General mobile improvements */
-@media screen and (max-width: 480px) {
-    .block-container {
-        padding-left: 0.5rem;
-        padding-right: 0.5rem;
-    }
-}
-</style>
-""", unsafe_allow_html=True)
+inject_theme()
 
 # Callback function for API key inputs
 def update_api_key_session(key_name):
@@ -206,7 +167,7 @@ def main():
         st.session_state['_ai_policy'] = ai_policy
         show_byok = ai_policy["allow_byok"]
 
-    st.sidebar.title(f"🚀 NSQ Portal {APP_VERSION}")
+    st.sidebar.title(f"NSQ Portal {APP_VERSION}")
 
     st.session_state.assessor_name = st.session_state.get('assessor_full_name', 'Jibril Dauda Muhammad')
     name = st.session_state.assessor_name
@@ -265,7 +226,7 @@ def main():
                 st.session_state.pop("global_trade_level_select", None)
                 st.info("No levels found for this trade.")
     else:
-        st.sidebar.error("⚠️ No trades found. Check Supabase connection or table data.")
+        st.sidebar.error("No trades found. Check Supabase connection or table data.")
 
     with st.sidebar.container(border=True):
         st.markdown("**Report Context**")
@@ -283,7 +244,7 @@ def main():
             st.info(ai_policy["status_message"])
             if not is_superadmin:
                 if using_byok:
-                    st.success("🔑 BYOK active — no platform quota used.")
+                    st.success("BYOK active — no platform quota used.")
                 elif tier == "free":
                     free_credits = st.session_state.get('free_credits_remaining', 0)
                     purchased_credits = st.session_state.get('purchased_credits_remaining', 0)
@@ -314,7 +275,7 @@ def main():
             st.session_state.target_keys = [k.strip() for k in str(platform_key).split(',') if k.strip()]
 
     if show_byok:
-        with st.sidebar.expander("📡 AI Provider Settings", expanded=False):
+        with st.sidebar.expander("AI Provider Settings", expanded=False):
             providers = ai_policy["provider_options"]
             if st.session_state.get("ai_provider") not in providers:
                 st.session_state.ai_provider = ai_policy["default_provider"]
@@ -357,10 +318,10 @@ def main():
 
             if st.session_state.get("verification_fingerprint") == verification_fingerprint:
                 verification_result = st.session_state.get("verification_result")
-                if "✅ Connected" in str(verification_result):
+                if "Connected" in str(verification_result):
                     st.success(verification_result)
                 else:
-                    st.error(f"❌ {verification_result}")
+                    st.error(f"{verification_result}")
 
     # Phase 7 Tier 2: determine whether this generation uses BYOK or platform quota.
     # platform_quota == 0 means BYOK-only (no platform fallback).
@@ -383,10 +344,10 @@ def main():
     st.session_state.using_byok = using_byok
 
     if role == 'admin':
-        with st.sidebar.expander("🛠️ Admin Tools", expanded=False):
+        with st.sidebar.expander("Admin Tools", expanded=False):
             st.checkbox("Dev Mode (Skip AI)", key="dev_mode")
 
-    with st.sidebar.expander("🆘 Support", expanded=False):
+    with st.sidebar.expander("Support", expanded=False):
         st.caption("Contact support directly")
         st.link_button("WhatsApp Support", "https://wa.me/2348184018469", width="stretch")
         st.link_button("Email Support", "mailto:muhammadjibrildauda@gmail.com", width="stretch")
@@ -395,24 +356,24 @@ def main():
         st.markdown("**Navigation**")
         if role == 'student':
             pages = {
-                "✍️ Student Statement": personal_statement.main,
-                "📜 My History": history.main,
-                "⚙️ Account Settings": account_settings.main
+                "Student Statement": personal_statement.main,
+                "My History": history.main,
+                "Account Settings": account_settings.main
             }
         else:
             pages = {
-                "📝 Dashboard": dashboard.main,
-                "✍️ Student Statement": personal_statement.main,
-                "📑 Witness Statement": witness_statement.main,
-                **({"📚 Workbook Generator": workbook_generator.main} if role == 'admin' or tier in ('platform_pass', 'lifetime', 'enterprise') else {}),
-                "📜 My History": history.main,
-                "💳 My Subscription": subscription_page.main,
-                "⚙️ Account Settings": account_settings.main,
+                "Dashboard": dashboard.main,
+                "Student Statement": personal_statement.main,
+                "Witness Statement": witness_statement.main,
+                **({"Workbook Generator": workbook_generator.main} if role == 'admin' or tier in ('platform_pass', 'lifetime', 'enterprise') else {}),
+                "My History": history.main,
+                "My Subscription": subscription_page.main,
+                "Account Settings": account_settings.main,
             }
             if role == 'admin':
-                pages["🎓 Student Portfolios"] = student_portfolio.main
-                pages["📋 Bulk CSV Import"] = bulk_csv_import.main
-                pages["🛡️ Super Admin Dashboard"] = admin_panel.main
+                pages["Student Portfolios"] = student_portfolio.main
+                pages["Bulk CSV Import"] = bulk_csv_import.main
+                pages["Super Admin Dashboard"] = admin_panel.main
 
         selection = st.radio("Go to", list(pages.keys()), label_visibility="collapsed")
 

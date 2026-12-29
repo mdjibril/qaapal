@@ -25,8 +25,15 @@ def _generation_blocked(role, tier, credits, using_byok, policy):
 
 
 def main():
-    st.title("📚 NOS Workbook Generator")
-    st.info("Generate a Student Workbook and matching Instructor Guide from the selected sidebar NOS.")
+    st.markdown(
+        """
+        <div class="qa-form-header">
+            <h1>NOS Workbook Generator</h1>
+            <p>Generate a Student Workbook and matching Instructor Guide from the selected trade.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     role = st.session_state.get("user_role", "assessor")
     tier = st.session_state.get("subscription_tier", "free")
@@ -56,12 +63,13 @@ def main():
             st.session_state.pop(key, None)
         st.session_state.workbook_selection_fingerprint = selection_fingerprint
     unit_count = len({record["unit_code"] for record in records})
-    st.write(f"**Trade:** {trade_name}  |  **Level:** {level_name}")
-    st.write(f"**Units:** {unit_count}  |  **Performance Criteria:** {len(records)}")
+    st.caption(f"Trade: {trade_name} ({level_name})")
+    st.caption(f"{unit_count} units · {len(records)} performance criteria")
     if not records:
         st.warning("No performance criteria were found for the selected trade and level.")
         return
 
+    st.markdown("### Step 1: Student Info")
     student_name = st.text_input("Student Name", placeholder="Enter the student name")
     user_id = st.session_state.user_session.id
     role = st.session_state.get("user_role", "assessor")
@@ -83,6 +91,7 @@ def main():
         using_byok,
         policy,
     )
+    st.markdown("### Step 2: Generate")
     if st.button(
         "Generate Workbook and Instructor Guide",
         type="primary",
@@ -101,11 +110,11 @@ def main():
 
         with st.status("Preparing workbook...", expanded=True) as status:
             source = "your BYOK" if using_byok else "the internal platform key"
-            st.write(f"🔑 Using {source}.")
+            st.write(f"Using {source}.")
             batches = split_workbook_records(records)
             items = []
             for batch_number, batch_records in enumerate(batches, start=1):
-                st.write(f"🧾 Generating batch {batch_number} of {len(batches)} ({len(batch_records)} PCs)...")
+                st.write(f"Generating batch {batch_number} of {len(batches)} ({len(batch_records)} PCs)...")
                 response = validate_and_generate(
                     provider=provider,
                     model_name=model,
@@ -114,12 +123,18 @@ def main():
                     system_prompt="Return only the requested JSON assessment-item list for this batch.",
                 )
                 if "API_ERROR" in str(response):
-                    st.error(f"Workbook batch {batch_number} failed: {response}")
+                    if is_superadmin:
+                        st.error(f"Workbook batch {batch_number} failed: {response}")
+                    else:
+                        st.error(f"Could not generate workbook batch {batch_number}. Please try again.")
                     return
                 try:
                     items.extend(validate_workbook_items(response, batch_records))
                 except ValueError as exc:
-                    st.error(f"Workbook batch {batch_number} validation failed: {exc}")
+                    if is_superadmin:
+                        st.error(f"Workbook batch {batch_number} validation failed: {exc}")
+                    else:
+                        st.error(f"Could not validate workbook batch {batch_number}. Please try again.")
                     return
 
             if role != "admin":
@@ -152,8 +167,46 @@ def main():
             if saved:
                 st.session_state.workbook_id = save_result.get("id")
             else:
-                st.warning(f"Workbook generated but could not be saved: {save_result}")
-            status.update(label="✅ Workbook package ready", state="complete", expanded=False)
+                st.warning("Workbook generated but could not be saved. Please try again.")
+            status.update(label="Workbook package ready", state="complete", expanded=False)
+
+    if blocked:
+        if policy.get("platform_quota") == 0:
+            st.warning("Your plan requires your own AI key to generate a workbook.")
+        else:
+            st.warning("You have no AI generation allowance available.")
+
+    items = st.session_state.get("workbook_items")
+    if items:
+        st.markdown("### Step 3: Review & Download")
+        st.success(f"Validated {len(items)} assessment items. Both documents use the same questions.")
+        student_doc = export_student_workbook_to_word(
+            st.session_state.workbook_trade_name,
+            st.session_state.workbook_level_name,
+            st.session_state.workbook_student_name,
+            items,
+        )
+        instructor_doc = export_instructor_guide_to_word(
+            st.session_state.workbook_trade_name,
+            st.session_state.workbook_level_name,
+            st.session_state.workbook_student_name,
+            items,
+        )
+        st.caption("These documents are regenerated locally from the saved workbook; no AI request is made.")
+        col_student, col_instructor = st.columns(2)
+        with col_student:
+            st.download_button(
+                "Student Workbook (.docx)",
+                student_doc,
+                f"{trade_name}_Student_Workbook.docx",
+                type="primary",
+            )
+        with col_instructor:
+            st.download_button(
+                "Instructor Guide (.docx)",
+                instructor_doc,
+                f"{trade_name}_Instructor_Guide.docx",
+            )
 
     st.markdown("### Previous Workbooks")
     if duplicate_workbook:
@@ -217,45 +270,7 @@ def main():
                 st.rerun()
             st.error(f"Could not delete workbook: {error}")
     else:
-        st.caption("No previous workbooks found.")
-
-    if blocked:
-        if policy.get("platform_quota") == 0:
-            st.warning("Your plan requires your own AI key to generate a workbook.")
-        else:
-            st.warning("You have no AI generation allowance available.")
-
-    items = st.session_state.get("workbook_items")
-    if items:
-        st.markdown("---")
-        st.success(f"Validated {len(items)} assessment items. Both documents use the same questions.")
-        student_doc = export_student_workbook_to_word(
-            st.session_state.workbook_trade_name,
-            st.session_state.workbook_level_name,
-            st.session_state.workbook_student_name,
-            items,
-        )
-        instructor_doc = export_instructor_guide_to_word(
-            st.session_state.workbook_trade_name,
-            st.session_state.workbook_level_name,
-            st.session_state.workbook_student_name,
-            items,
-        )
-        st.caption("These documents are regenerated locally from the saved workbook; no AI request is made.")
-        col_student, col_instructor = st.columns(2)
-        with col_student:
-            st.download_button(
-                "📥 Student Workbook (.docx)",
-                student_doc,
-                f"{trade_name}_Student_Workbook.docx",
-                type="primary",
-            )
-        with col_instructor:
-            st.download_button(
-                "📥 Instructor Guide (.docx)",
-                instructor_doc,
-                f"{trade_name}_Instructor_Guide.docx",
-            )
+        st.caption("No previous workbooks yet. Generate your first workbook above.")
 
 
 if __name__ == "__main__":

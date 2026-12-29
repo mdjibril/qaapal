@@ -13,8 +13,19 @@ def main():
         }
     )
 
-    st.title("⚙️ Account Settings")
-    st.caption("Update your name, phone number, and password from one place.")
+    st.markdown(
+        """
+        <div class="qa-form-header">
+            <h1>Account Settings</h1>
+            <p>Update your name, phone number, and password from one place.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    if st.session_state.get("account_settings_status"):
+        st.success(st.session_state.account_settings_status)
+        st.session_state.account_settings_status = ""
 
     user = st.session_state.get("user_session")
     if not user:
@@ -25,9 +36,10 @@ def main():
     current_phone = st.session_state.get("assessor_phone", "")
     current_email = getattr(user, "email", "") or st.session_state.get("user_email", "")
 
-    st.markdown("---")
-    st.subheader("Profile Details")
+    st.markdown("### Profile Details")
     st.caption("These values are used across the app for labels and contact details.")
+
+    st.text_input("Email", value=current_email, disabled=True)
 
     with st.form("profile_update_form"):
         full_name = st.text_input("Full Name", value=current_name)
@@ -56,18 +68,13 @@ def main():
 
                 st.session_state.assessor_full_name = full_name
                 st.session_state.assessor_phone = phone
-                st.success("Profile updated successfully.")
+                st.session_state.account_settings_status = "Profile updated successfully."
                 st.rerun()
             except Exception as e:
-                st.error(f"Failed to update profile: {e}")
+                st.error("Could not update your profile. Please try again.")
 
-    st.markdown("---")
-    st.subheader("Account Email")
-    st.info(current_email or "No email found for the current session.")
-
-    st.markdown("---")
-    st.subheader("Change Password")
-    st.caption("Use this form to update your login password.")
+    st.markdown("### Change Password")
+    st.caption("Use at least 6 characters. You will be signed out after updating.")
 
     with st.form("password_update_form"):
         new_password = st.text_input("New Password", type="password")
@@ -90,4 +97,4 @@ def main():
                 st.session_state.clear()
                 st.rerun()
             except Exception as e:
-                st.error(f"Failed to update password: {e}")
+                st.error("Could not update your password. Please try again.")

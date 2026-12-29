@@ -91,7 +91,7 @@ def _fetch_reports(
         response = query.range(start, end).execute()
         return response.data, response.count
     except Exception as e:
-        st.error(f"Error fetching history: {e}")
+        st.error("Could not load your history. Please try again.")
         return [], 0
 
 # Cached helper function for Admin to see all assessors
@@ -103,7 +103,7 @@ def _fetch_assessors():
         res = client.table("user_profiles").select("id, full_name").order("full_name").execute()
         return res.data
     except Exception as e:
-        st.error(f"Error fetching assessors: {e}")
+        st.error("Could not load assessors. Please try again.")
         return []
 
 # Helper function to delete a report
@@ -129,7 +129,7 @@ def _delete_report(report_id, role, current_user_id, table_name):
             st.session_state.report_content_cache.pop(cache_key, None)
         return True
     except Exception as e:
-        st.error(f"Error deleting report: {e}")
+        st.error("Could not delete the report. Please try again.")
         return False
 
 
@@ -235,7 +235,7 @@ def display_report_item(r, current_user_id, current_user_role, table_type):
             display_units = unit_codes
 
     with st.container(border=True):
-        col_checkbox, col_info = st.columns([0.05, 0.95])
+        col_checkbox, col_info = st.columns([0.12, 0.88])
         with col_checkbox:
             st.markdown("<br>", unsafe_allow_html=True) # visual alignment spacer
             st.checkbox(
@@ -249,9 +249,10 @@ def display_report_item(r, current_user_id, current_user_role, table_type):
         
         with col_info:
             candidate_name = r.get('student_name') or r.get('candidate_name')
-            level_suffix = f" | {report_level}" if report_level else ""
-            st.markdown(f"**{candidate_name}** — {trade_name}{level_suffix}")
-            st.caption(f"📅 **{display_date}** | 📚 **Units:** {display_units}")
+            level_suffix = f" — {report_level}" if report_level else ""
+            st.markdown(f"**{candidate_name}**")
+            st.caption(f"{trade_name}{level_suffix}")
+            st.caption(f"{display_date} · Units {display_units}")
 
             with st.expander("View Content & Actions"):
                 # --- LAZY LOADING BLOCK ---
@@ -325,7 +326,7 @@ def display_report_item(r, current_user_id, current_user_role, table_type):
                 with cols[0]:
                     if doc_bytes:
                         st.download_button(
-                            label="📥 Download Word",
+                            label="Download Word",
                             data=doc_bytes,
                             file_name=f"NSQ_{candidate_name}.docx",
                             key=f"dl_{report_id}",
@@ -336,7 +337,7 @@ def display_report_item(r, current_user_id, current_user_role, table_type):
                 if oral_qa_bytes:
                     with cols[col_idx]:
                         st.download_button(
-                            label="📋 Oral Q&A (.docx)",
+                            label="Oral Q&A (.docx)",
                             data=oral_qa_bytes,
                             file_name=f"ARF04A_Oral_QA_{candidate_name}.docx",
                             key=f"dl_oral_{report_id}",
@@ -346,14 +347,22 @@ def display_report_item(r, current_user_id, current_user_role, table_type):
 
                 with cols[col_idx]:
                     if can_delete:
-                        if st.button("🗑️ Delete Report", key=f"delete_single_{report_id}", width='stretch'):
+                        if st.button("Delete Report", key=f"delete_single_{report_id}", width='stretch'):
                             with st.spinner("Deleting report..."):
                                 if _delete_report(report_id, current_user_role, current_user_id, table_map[table_type]):
-                                    st.toast(f"Report for {candidate_name} deleted.", icon="✅")
+                                    st.toast(f"Report for {candidate_name} deleted.", icon=":material/delete:")
                                     st.rerun()
 
 def main():
-    st.title("📋 Assessment History")
+    st.markdown(
+        """
+        <div class="qa-form-header">
+            <h1>Assessment History</h1>
+            <p>Review, download, and manage your saved assessment reports.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
     supabase = get_supabase()
     user_id = st.session_state.user_session.id
     role = st.session_state.user_role
@@ -486,14 +495,14 @@ def main():
     col_p1, col_p2, col_p3 = st.columns([1, 2, 1])
     with col_p1:
         if st.session_state.history_page > 1:
-            if st.button("⬅️ Previous"):
+            if st.button("Previous"):
                 st.session_state.history_page -= 1
                 st.rerun()
     with col_p2:
         st.write(f"Page **{st.session_state.history_page}** of {total_pages} (Total: {total_count})")
     with col_p3:
         if st.session_state.history_page < total_pages:
-            if st.button("Next ➡️"):
+            if st.button("Next"):
                 st.session_state.history_page += 1
                 st.rerun()
 
@@ -530,7 +539,7 @@ def main():
                     st.session_state.bulk_zip_bytes = None
 
                 if st.session_state.get("bulk_zip_bytes") is None:
-                    if st.button(f"📦 Prepare {len(selected_report_ids)} Selected for Download", type="primary"):
+                    if st.button(f"Prepare {len(selected_report_ids)} Selected for Download", type="primary"):
                         with st.spinner("Fetching data and generating ZIP..."):
                             from file_utils import create_zip_from_reports
                             admin_client = get_admin_supabase()
@@ -549,7 +558,7 @@ def main():
                                 st.rerun()
                 else:
                     st.download_button(
-                        label="📥 Download Prepared ZIP",
+                        label="Download Prepared ZIP",
                         data=st.session_state.bulk_zip_bytes,
                         file_name=f"Bulk_Export_{st.session_state.history_type.replace(' ', '_')}.zip",
                         mime="application/zip",
@@ -560,10 +569,10 @@ def main():
             selected_report_ids = _get_selected_report_ids()
             if selected_report_ids:
                 if not st.session_state.get("confirm_bulk_delete_active"):
-                    if st.button(f"🗑️ Delete {len(selected_report_ids)} Selected", type="secondary"):
+                    if st.button(f"Delete {len(selected_report_ids)} Selected", type="secondary"):
                         st.session_state.confirm_bulk_delete_active = True
                 else:
-                    st.warning(f"⚠️ Confirm deletion of {len(selected_report_ids)} reports?")
+                    st.warning(f"Confirm deletion of {len(selected_report_ids)} reports?")
                     c1, c2 = st.columns([0.2, 0.2])
                     if c1.button("Yes, Delete", type="primary", key="confirm_bulk_yes"):
                         with st.spinner("Deleting reports..."):
@@ -577,7 +586,7 @@ def main():
                                 res = query.execute()
 
                                 if not res.data:
-                                    st.error("Bulk delete failed: No reports were removed. Check permissions.")
+                                    st.error("No reports were removed. Please try again.")
                                     st.session_state.confirm_bulk_delete_active = False
                                     st.stop()
 
@@ -596,7 +605,7 @@ def main():
                                 st.success("Selected reports deleted successfully.")
                                 st.rerun()
                             except Exception as e:
-                                st.error(f"Bulk delete failed: {e}")
+                                st.error("Could not delete the selected reports. Please try again.")
 
                     if c2.button("Cancel", key="confirm_bulk_no"):
                         st.session_state.confirm_bulk_delete_active = False

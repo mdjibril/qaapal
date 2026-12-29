@@ -11,8 +11,15 @@ from prompt_builders import build_witness_statement_prompt
 # Criteria selection is now handled by components.render_nos_selection
 
 def main():
-    st.title("📑 Witness Testimony / Statement")
-    st.info("This page allows a supervisor or expert witness to provide formal evidence of a candidate's competence.")
+    st.markdown(
+        """
+        <div class="qa-form-header">
+            <h1>Witness Testimony</h1>
+            <p>Provide formal third-party evidence of a candidate's competence from direct observation.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     trade_id = st.session_state.get('selected_trade_id')
     trade_level_id = st.session_state.get('selected_trade_level_id')
@@ -25,21 +32,19 @@ def main():
     target_model = st.session_state.get('target_model')
     credential_source = "your BYOK" if st.session_state.get('using_byok', False) else "the internal platform key"
 
-    st.subheader("Step 1: Witness & Candidate Info")
-    with st.container(border=True):
-        c1, c2 = st.columns(2)
-        with c1:
-            raw_witness_name = st.text_input("Witness Name", placeholder="e.g. Engr. Sarah Ahmed")
-            witness_name = sanitize_text_input(raw_witness_name, 100)
-            raw_witness_role = st.text_input("Job Title / Relationship", placeholder="e.g. Senior Workshop Supervisor")
-            witness_role = sanitize_text_input(raw_witness_role, 100)
-        with c2:
-            raw_candidate_name = st.text_input("Candidate Name", placeholder="e.g. John Doe")
-            candidate_name = sanitize_text_input(raw_candidate_name, 100)
-            observation_date = st.date_input("Date of Observation", datetime.date.today())
+    st.markdown("### Step 1: Witness & Candidate Info")
+    c1, c2 = st.columns(2)
+    with c1:
+        raw_witness_name = st.text_input("Witness Name", placeholder="e.g. Engr. Sarah Ahmed")
+        witness_name = sanitize_text_input(raw_witness_name, 100)
+        raw_witness_role = st.text_input("Job Title / Relationship", placeholder="e.g. Senior Workshop Supervisor")
+        witness_role = sanitize_text_input(raw_witness_role, 100)
+    with c2:
+        raw_candidate_name = st.text_input("Candidate Name", placeholder="e.g. John Doe")
+        candidate_name = sanitize_text_input(raw_candidate_name, 100)
+        observation_date = st.date_input("Date of Observation", datetime.date.today())
 
-    st.markdown("---")
-    st.subheader("Step 2: Competency Mapping")
+    st.markdown("### Step 2: Competency Mapping")
     nos_data = db.fetch_nested_nos(trade_level_id=trade_level_id, trade_id=trade_id)
     if nos_data:
         components.render_nos_selection(
@@ -55,15 +60,15 @@ def main():
     selected_pcs = st.session_state.get('witness_selected_pcs', [])
     st.info(f"Selected: {len(selected_pcs)} Performance Criteria")
 
-    st.markdown("---")
-    st.subheader("Step 3: Witness Notes")
-    with st.container(border=True):
-        raw_witness_notes = st.text_area(
-            "Describe what you observed the candidate doing:",
-            placeholder="e.g. John correctly identified the fault in the power supply. He used the multimeter safely and followed all workshop protocols...",
-            height=150
-        )
+    st.markdown("### Step 3: Witness Notes")
+    raw_witness_notes = st.text_area(
+        "Describe what you observed the candidate doing:",
+        placeholder="e.g. John correctly identified the fault in the power supply. He used the multimeter safely and followed all workshop protocols...",
+        height=150
+    )
     witness_notes = sanitize_notes_input(raw_witness_notes, 2000)
+
+    st.markdown("### Step 4: Generate Statement")
 
     # Paywall Check
     role = st.session_state.get('user_role')
@@ -91,19 +96,19 @@ def main():
     if is_out_of_credits:
         platform_quota = st.session_state.get('_ai_policy', {}).get('platform_quota')
         if tier != 'free' and platform_quota == 0:
-            st.warning("🔑 Your plan requires your own AI key. Add a key in the sidebar to generate testimonies.")
+            st.warning("Your plan requires your own AI key. Add a key in the sidebar to generate testimonies.")
         else:
             selar_base = get_secret(["payments", "selar_link"], "payments__selar_link") or "https://selar.com/nsqassessment-platformpass"
             selar_lifetime_base = get_secret(["payments", "selar_lifetime_link"], "payments__selar_lifetime_link") or "https://selar.com/nsqassessment-lifetime"
             user_email = st.session_state.user_session.email
             upgrade_link = f"{selar_base}?email={user_email}"
             lifetime_upgrade_link = f"{selar_lifetime_base}?email={user_email}"
-            st.warning("⚠️ You have 0 credits remaining. Upgrade to continue generating testimonies.")
+            st.warning("You have 0 credits remaining. Upgrade to continue generating testimonies.")
             col_up1, col_up2 = st.columns(2)
             with col_up1:
-                st.link_button("🚀 Upgrade to Platform Pass", upgrade_link, width='stretch')
+                st.link_button("Upgrade to Platform Pass", upgrade_link, width='stretch')
             with col_up2:
-                st.link_button("💎 Get Lifetime Tier", lifetime_upgrade_link, width='stretch')
+                st.link_button("Get Lifetime Tier", lifetime_upgrade_link, width='stretch')
 
     if st.button("Generate Witness Statement", type="primary", disabled=is_out_of_credits):
         if not witness_notes or not selected_pcs or not witness_name or not candidate_name:
@@ -113,8 +118,8 @@ def main():
         else:
             st.session_state.pop("fb_submitted_witness_statement", None)
             with st.status("Synthesizing formal testimony...", expanded=True) as status:
-                st.write(f"🔑 Using {credential_source}.")
-                st.write("📄 Converting witness notes into formal industrial language...")
+                st.write(f"Using {credential_source}.")
+                st.write("Converting witness notes into formal industrial language...")
                 trade_context = st.session_state.get("selected_trade_level_name") or st.session_state.get("selected_trade_name") or 'the specific trade'
                 prompt_bundle = build_witness_statement_prompt(
                     witness_name=witness_name,
@@ -129,7 +134,7 @@ def main():
                 system_prompt = prompt_bundle["system_prompt"]
                 user_prompt = prompt_bundle["user_prompt"]
 
-                st.write(f"🛰️ Dispatching request to {provider}...")
+                st.write(f"Dispatching request to {provider}...")
                 ai_output = validate_and_generate(
                     provider=provider,
                     model_name=target_model,
@@ -142,7 +147,7 @@ def main():
                     st.error(ai_output)
                 else:
                     ai_output = normalize_inline_mapping_lo_prefix(ai_output)
-                    st.write("✅ Validating third-person tone and cross-referencing criteria...")
+                    st.write("Validating third-person tone and cross-referencing criteria...")
                     # Generate mapping summary block
                     summary_block = "\n\n----- SUMMARY OF CRITERIA COVERED -----\n\n"
                     u_dict = {}
@@ -170,15 +175,14 @@ def main():
                             st.session_state.ai_quota_used = st.session_state.get("ai_quota_used", 0) + 1
                     
                     st.session_state.current_witness_statement = ai_output + summary_block
-                    status.update(label="✅ Witness Statement Ready!", state="complete", expanded=False)
+                    status.update(label="Witness Statement Ready!", state="complete", expanded=False)
 
-    st.caption("⚠️ **Disclaimer:** AI can make mistakes. Please verify that the generated testimony accurately reflects your observation notes.")
+    st.caption("**Disclaimer:** AI can make mistakes. Please verify that the generated testimony accurately reflects your observation notes.")
     if st.session_state.get('current_witness_statement'):
         db.render_feedback_widget("witness_statement")
 
     if 'current_witness_statement' in st.session_state:
-        st.markdown("---")
-        st.subheader("Preview & Finalize")
+        st.markdown("### Preview & Finalize")
         st.write(st.session_state.current_witness_statement)
         
         # Check lock states
@@ -206,7 +210,7 @@ def main():
         col_save, col_word = st.columns(2)
         with col_save:
             is_saving = st.session_state.get('saving_witness', False)
-            if st.button("💾 Save to Database", disabled=is_saving):
+            if st.button("Save to Database", disabled=is_saving):
                 st.session_state.saving_witness = True
                 st.rerun()
         
@@ -215,4 +219,4 @@ def main():
                 witness_name, witness_role, candidate_name, observation_date, 
                 st.session_state.current_witness_statement, selected_pcs
             )
-            st.download_button("📥 Download Word (.docx)", doc_bytes, f"Witness_{candidate_name}.docx")
+            st.download_button("Download Word (.docx)", doc_bytes, f"Witness_{candidate_name}.docx")
