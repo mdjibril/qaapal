@@ -1078,7 +1078,7 @@ def login_form():
                     )
 
                     # Determine the redirect URL for email confirmation
-                    site_url = get_secret(["connections", "supabase", "SITE_URL"], "SITE_URL") or "https://app.nsqassessment.com.ng"
+                    site_url = get_secret(["connections", "supabase", "SITE_URL"], "SITE_URL") or "https://nsqassessment.com.ng/app"
 
                     if st.button("Create free account", type="primary", use_container_width=True, key="signup_submit_btn"):
                         errors = []
@@ -1132,7 +1132,7 @@ def login_form():
                                     st.error(_friendly_auth_error(e, context="signup"))
 
                 elif auth_choice == "Forgot Password":
-                    site_url = get_secret(["connections", "supabase", "SITE_URL"], "SITE_URL") or "https://app.nsqassessment.com.ng"
+                    site_url = get_secret(["connections", "supabase", "SITE_URL"], "SITE_URL") or "https://nsqassessment.com.ng/app"
                     with st.form("nsq_reset_request_form", border=False):
                         reset_email = st.text_input(
                             "Registered email address",

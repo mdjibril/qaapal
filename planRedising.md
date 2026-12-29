@@ -44,6 +44,7 @@ New files:
   - `location /` → serve static `landing/` (`try_files $uri $uri/ /index.html`), `sw.js` + `manifest.json` resolved from origin root.
   - `location /app` and `location /app/` → `proxy_pass http://127.0.0.1:8501;` (Streamlit).
   - `location /_stcore/` → `proxy_pass http://127.0.0.1:8501;` **with websocket upgrade headers** (`Upgrade`, `Connection "upgrade"`) and a long `proxy_read_timeout` (300s+). Critical — Streamlit's websocket lives at `/_stcore/stream` at the **root**, not under `/app`.
+  - `location = /healthz` → `proxy_pass http://127.0.0.1:8501;` (Streamlit 1.56 health check — `/healthz`, **not** `/_stcore/health`).
 - `start.sh`:
   ```sh
   streamlit run main.py --server.port=8501 --server.address=0.0.0.0 \

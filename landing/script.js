@@ -14,7 +14,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (session) {
                 document.querySelectorAll('[data-auth="signup"]').forEach(el => {
                     el.textContent = 'Go to Dashboard';
-                    el.href = 'https://app.nsqassessment.com.ng/';
+                    el.href = '/app/';
                 });
                 document.querySelectorAll('[data-auth="login"]').forEach(el => {
                     el.style.display = 'none';

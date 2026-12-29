@@ -3,6 +3,7 @@
   "short_name": "NSQAssessment",
   "description": "AI-Powered NSQ Assessment Reports",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#f4f6f8",
   "theme_color": "#1c4fd6",

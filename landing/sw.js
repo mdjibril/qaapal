@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nsq-assessment-cache-v2';
+const CACHE_NAME = 'nsq-assessment-cache-v3';
 const urlsToCache = [
   '/',
   '/index.html',
@@ -32,6 +32,13 @@ self.addEventListener('fetch', event => {
   const { request } = event;
 
   if (request.method !== 'GET') {
+    return;
+  }
+
+  // Never intercept the Streamlit app — it is served at /app and /_stcore
+  // (websocket + static) and must always hit the network.
+  const url = new URL(request.url);
+  if (url.pathname.startsWith('/app') || url.pathname.startsWith('/_stcore')) {
     return;
   }
 
