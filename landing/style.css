@@ -1393,6 +1393,10 @@ input:checked + .slider:before { transform: translateX(24px); }
     z-index: 1000;
 }
 
+.pwa-install-banner[hidden] {
+    display: none;
+}
+
 .pwa-install-icon {
     flex-shrink: 0;
     border-radius: 8px;
