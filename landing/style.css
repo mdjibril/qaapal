@@ -1373,3 +1373,65 @@ input:checked + .slider:before { transform: translateX(24px); }
     .result-row, .savings-row { flex-direction: column; align-items: flex-start; gap: 0.25rem; }
     #savings-value { font-size: 1.6rem; }
 }
+
+/* --- PWA Install Banner --- */
+.pwa-install-banner {
+    position: fixed;
+    left: 1rem;
+    right: 1rem;
+    bottom: 1rem;
+    max-width: 480px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(19, 26, 38, 0.16);
+    padding: 0.75rem 1rem;
+    z-index: 1000;
+}
+
+.pwa-install-icon {
+    flex-shrink: 0;
+    border-radius: 8px;
+}
+
+.pwa-install-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.pwa-install-text strong {
+    display: block;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.pwa-install-text span {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+    line-height: 1.4;
+}
+
+.pwa-install-btn {
+    flex-shrink: 0;
+}
+
+.pwa-install-dismiss {
+    flex-shrink: 0;
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 1.25rem;
+    line-height: 1;
+    color: var(--ink-mute);
+    padding: 0.25rem;
+}
+
+.pwa-install-dismiss:hover {
+    color: var(--ink);
+}

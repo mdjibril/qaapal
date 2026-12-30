@@ -9,6 +9,7 @@ A professional AI-powered assessment report generator for the National Skills Qu
 - **Automated Report Generation:** Real-time synthesis of observation narratives with mapped criteria summaries.
 - **History & Export:** Full history of generated reports with one-click export to professional Word (.docx) documents.
 - **Role-Based Access Control (RBAC):** Distinct views and permissions for Admin and Assessor roles via Supabase Auth.
+- **Installable PWA:** One origin (`nsqassessment.com.ng` + `/app`) served behind nginx, installable to the home screen on mobile and desktop.
 
 ### 🛠️ Assessment Tools
 - **Observation Reports:** Synthesis of professional technical narratives from assessor notes and selected Performance Criteria (PC).
@@ -84,7 +85,7 @@ A professional AI-powered assessment report generator for the National Skills Qu
    selar_lifetime_link = "https://selar.co/your-lifetime-link"
    
    [SITE_URL]
-   "https://app.nsqassessment.com.ng"
+   "https://nsqassessment.com.ng/app"
    ```
 4. **Initialize Database:**
    - Copy the contents of `setup_full_db.sql` and run them in the **SQL Editor** of your Supabase dashboard.
@@ -115,9 +116,20 @@ A professional AI-powered assessment report generator for the National Skills Qu
    python seed.py --trade "ICT Web Development" --level 3 --delete-missing                 # One level of one trade/course
    python seed.py --trade "ICT Web Development, Autobody Works" --level 3 --delete-missing  # One level of multiple trades/courses
    ```
-6. **Run the app:**
+6. **Run the app (local dev):**
    ```bash
    streamlit run main.py
+   ```
+
+   Or run the full production stack (nginx + Streamlit) locally with Docker:
+   ```bash
+   docker build -t nsq .
+   docker run -p 8080:8080 \
+     -v "$(pwd)/.streamlit/secrets.toml:/app/.streamlit/secrets.toml:ro" \
+     nsq
+   # Landing:  http://localhost:8080/
+   # App:      http://localhost:8080/app
+   # Health:   http://localhost:8080/healthz
    ```
 
 ## 🧪 Running Tests
@@ -206,11 +218,9 @@ python3 scripts/verify_api_connections.py
    - `payments__selar_link`
    - `payments__selar_lifetime_link`
    - `BRIDGE_SECRET` (For webhook security)
-3. **Start Command:** Railway should detect the `requirements.txt` and python environment. Ensure your start command is:
-   ```bash
-   streamlit run main.py --server.port $PORT --server.address 0.0.0.0
-   ```
-4. **Networking:** Railway will automatically provide a public URL once the build is complete.
+3. **Build & Start:** Railway detects the `Dockerfile` and runs `CMD ["/app/start.sh"]` (nginx reverse proxy + Streamlit). Leave the **Custom Start Command** empty — startup is already defined in the Dockerfile.
+4. **Healthcheck:** Set the healthcheck path to `/healthz`.
+5. **Networking:** expose port **8080** (nginx). Add your custom domain(s) (e.g. `nsqassessment.com.ng`) and create the DNS CNAME record Railway provides.
 
 ### 💡 Tips for Production
 - Ensure the `SERVICE_ROLE_KEY` is kept private and only used on the server side.

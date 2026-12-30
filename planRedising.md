@@ -13,7 +13,7 @@ Put the landing page and the Streamlit app on **one origin** so the whole thing 
 
 | Workstream | Status |
 |-----------|--------|
-| A — Single origin + PWA | ✅ Code done — pending external config (DNS / Selar / Supabase Site URL) |
+| A — Single origin + PWA | ✅ Complete |
 | B — UI redesign (theming + CSS) | ✅ Complete |
 
 ---
@@ -33,9 +33,9 @@ Source of truth: `landing/style.css` (redesigned) mirrored in `app_theme.css`.
 
 ---
 
-## Workstream A — Single origin + PWA (CODE DONE ✅)
+## Workstream A — Single origin + PWA (COMPLETE ✅)
 
-Code is implemented and deployed to Railway (`qaapal-production-4de752da.up.railway.app`). Remaining is external config only.
+Code, Railway deployment, and external config (DNS / Selar / Supabase Site URL) are all done. The landing and app now live on one origin (`nsqassessment.com.ng` + `/app`), behind nginx, installable as a PWA.
 
 ### ✅ Done
 
@@ -46,12 +46,11 @@ Code is implemented and deployed to Railway (`qaapal-production-4de752da.up.rail
 - `landing/sw.js` — cache v3 + `/app` + `/_stcore` bypass guard.
 - URL migration — `landing/index.html`, `landing/script.js`, `auth_utils.py` → `/app` / `https://nsqassessment.com.ng/app`.
 
-### ⏳ Remaining external config (not in repo)
+### ✅ External config (done)
 
-1. **DNS** — point `nsqassessment.com.ng` → Railway (CNAME in Netlify, since nameservers point there).
-2. **Old app redirect** — `app.nsqassessment.com.ng` → `https://nsqassessment.com.ng/app`.
-3. **Selar** — product Redirect URL → `https://nsqassessment.com.ng/app`.
-4. **Supabase** — Site URL → `https://nsqassessment.com.ng/app` (after DNS propagates).
+1. **DNS** — `nsqassessment.com.ng` → Railway; `app.nsqassessment.com.ng` → 308 redirect (nginx).
+2. **Selar** — Redirect URL → `https://nsqassessment.com.ng/app`.
+3. **Supabase** — Site URL → `https://nsqassessment.com.ng/app`.
 
 ### A1. Reverse proxy (nginx)
 

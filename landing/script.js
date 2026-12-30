@@ -308,4 +308,50 @@ document.addEventListener('DOMContentLoaded', () => {
             startCarousel();
         }, 150);
     }
+
+    // ----------------------------------------------------
+    // 7. PWA Install Prompt
+    // ----------------------------------------------------
+    const installBanner = document.getElementById('pwa-install-banner');
+    const installBtn = document.getElementById('pwa-install-btn');
+    const installDismiss = document.getElementById('pwa-install-dismiss');
+    const installHint = document.getElementById('pwa-install-hint');
+
+    let deferredPrompt = null;
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+    // iOS Safari never fires beforeinstallprompt — show a manual hint instead.
+    if (isIOS && !isStandalone && installBanner) {
+        installBanner.hidden = false;
+        if (installHint) installHint.textContent = 'Tap the Share button, then "Add to Home Screen".';
+    }
+
+    window.addEventListener('beforeinstallprompt', (event) => {
+        event.preventDefault();
+        deferredPrompt = event;
+        if (!isStandalone && installBanner) installBanner.hidden = false;
+    });
+
+    window.addEventListener('appinstalled', () => {
+        deferredPrompt = null;
+        if (installBanner) installBanner.hidden = true;
+    });
+
+    if (installBtn) {
+        installBtn.addEventListener('click', async () => {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                await deferredPrompt.userChoice;
+                deferredPrompt = null;
+                if (installBanner) installBanner.hidden = true;
+            }
+        });
+    }
+
+    if (installDismiss) {
+        installDismiss.addEventListener('click', () => {
+            if (installBanner) installBanner.hidden = true;
+        });
+    }
 });

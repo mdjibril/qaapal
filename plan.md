@@ -2,6 +2,8 @@
 
 This document outlines the technical implementation plan to transition the NSQ Assessment Streamlit application into a scalable SaaS product. The plan introduces a Freemium model with a BYOK (Bring Your Own Key) upgrade path, while future-proofing the database to support B2B Enterprise organizations later.
 
+> **Redesign is complete.** The single-origin PWA + worksheet-theme UI work (nginx reverse proxy, one domain, installable PWA) is tracked separately in `planRedising.md` and is shipped.
+
 ## Status Legend
 
 - `[x]` — Completed.
@@ -295,4 +297,5 @@ Generate, from the sidebar-selected NOS trade and level, a **Student Workbook** 
 | Phase 7 | 🚧 Partial | Tiers 1–3 complete; Tier 4 automation moved to backlog |
 | Phase 8 | ✅ Complete | Workbook Generator core; JSON upload + weights deferred |
 | Phase 9 | ✅ Complete | Assessment report modes, knowledge-PC handling, and ARF04A Oral Q&A integration |
+| Redesign | ✅ Complete | Single-origin PWA + worksheet-theme UI (see `planRedising.md`) |
 | Backlog | ⏳ Open | Payments, analytics, report enhancements, workflows, offline |

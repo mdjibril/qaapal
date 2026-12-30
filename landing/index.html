@@ -620,6 +620,16 @@
         </div>
     </footer>
 
+    <div class="pwa-install-banner" id="pwa-install-banner" hidden>
+        <img src="/icon-192x192.png" alt="" class="pwa-install-icon" width="40" height="40">
+        <div class="pwa-install-text">
+            <strong>Install NSQAssessment</strong>
+            <span id="pwa-install-hint">Add to your home screen for one-tap access.</span>
+        </div>
+        <button class="btn btn-primary pwa-install-btn" id="pwa-install-btn" type="button">Install</button>
+        <button class="pwa-install-dismiss" id="pwa-install-dismiss" type="button" aria-label="Dismiss">&times;</button>
+    </div>
+
     <script src="script.js"></script>
     <script>
         if ('serviceWorker' in navigator) {
