@@ -798,7 +798,7 @@ def _render_brand_panel():
         <div class="nsq-brand-col">
             <a class="nsq-logo-lockup" href="https://nsqassessment.com.ng/" target="_blank" rel="noopener">
                 {_AUTH_LOGO_SVG}
-                <span class="nsq-logo-wordmark">NSQAssessment<span class="nsq-logo-sub">by QAAPAL</span></span>
+                <span class="nsq-logo-wordmark">NSQAssessment<span class="nsq-logo-sub">by mdjibril</span></span>
             </a>
             <h1 class="nsq-hero-headline">Assessment reports built from field notes.</h1>
             <p class="nsq-hero-lead">
@@ -910,7 +910,7 @@ def login_form():
                 f"""
                 <div class="nsq-mobile-lockup">
                     {_AUTH_LOGO_SVG}
-                    <span class="nsq-logo-wordmark">NSQAssessment<span class="nsq-logo-sub">by QAAPAL</span></span>
+                    <span class="nsq-logo-wordmark">NSQAssessment<span class="nsq-logo-sub">by mdjibril</span></span>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -1175,7 +1175,7 @@ def reset_password_form():
         f"""
         <div class="nsq-reset-lockup">
             {_AUTH_LOGO_SVG}
-            <span class="nsq-logo-wordmark">NSQAssessment<span class="nsq-logo-sub">by QAAPAL</span></span>
+            <span class="nsq-logo-wordmark">NSQAssessment<span class="nsq-logo-sub">by mdjibril</span></span>
         </div>
         """,
         unsafe_allow_html=True,
