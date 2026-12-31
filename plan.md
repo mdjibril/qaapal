@@ -278,6 +278,7 @@ Generate, from the sidebar-selected NOS trade and level, a **Student Workbook** 
 
 ### Miscellaneous
 
+- [x] **Add 4 more OpenRouter models** — expanded the BYOK model dropdown with 4 premium OpenRouter models and added a premium fallback rotation for eligible users.
 - [ ] **Sidebar Help button** — quick link to WhatsApp support.
 
 ---

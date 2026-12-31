@@ -299,7 +299,7 @@ def main():
             else:
                 st.text_input("OpenRouter API Key", type="password", key="openrouter_api_key_input", on_change=update_api_key_session, args=("openrouter_api_key_input",))
                 byok_keys = [k.strip() for k in st.session_state.get("openrouter_api_key_input", "").split(",") if k.strip()]
-                or_model_choice = st.selectbox("OpenRouter Model", ["google/gemini-3.5-flash", "google/gemini-3.5-flash-lite", "nvidia/nemotron-3-super-120b-a12b:free", "poolside/laguna-m.1:free", "Other (Custom)"])
+                or_model_choice = st.selectbox("OpenRouter Model", ["google/gemini-3.5-flash", "google/gemini-3.5-flash-lite", "anthropic/claude-3.5-sonnet", "openai/gpt-4o", "deepseek/deepseek-chat", "meta-llama/llama-3.3-70b-instruct", "nvidia/nemotron-3-super-120b-a12b:free", "poolside/laguna-m.1:free", "Other (Custom)"])
                 if or_model_choice == "Other (Custom)":
                     st.session_state.target_model = st.text_input("Custom OpenRouter Model", placeholder="e.g. anthropic/claude-3-haiku", key="or_custom_model")
                 else:

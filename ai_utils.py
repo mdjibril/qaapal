@@ -7,6 +7,40 @@ import streamlit as st
 
 _gemini_key_index = 0
 
+# Premium OpenRouter models used as a platform fallback when the primary model is overloaded.
+PREMIUM_FALLBACK_MODELS = [
+    "anthropic/claude-3.5-sonnet",
+    "openai/gpt-4o",
+    "deepseek/deepseek-chat",
+    "meta-llama/llama-3.3-70b-instruct",
+]
+
+
+def _is_premium_fallback_allowed():
+    """Premium fallback applies to platform (non-BYOK) generation for lifetime/enterprise/admin and free users with purchased credits."""
+    if st.session_state.get('using_byok', False):
+        return False
+    role = st.session_state.get('user_role', 'assessor')
+    tier = st.session_state.get('subscription_tier', 'free')
+    purchased = int(st.session_state.get('purchased_credits_remaining', 0) or 0)
+    if role == 'admin' or tier in ('lifetime', 'enterprise'):
+        return True
+    return tier == 'free' and purchased > 0
+
+
+def _openrouter_premium_fallback(prompt, system_prompt):
+    """Rotate through the premium OpenRouter models using the platform key. Returns a result or None."""
+    or_key = get_secret(["OPENROUTER_API_KEY"], "OPENROUTER_API_KEY")
+    if not or_key:
+        return None
+    or_keys = [k.strip() for k in str(or_key).split(',') if k.strip()]
+    for fallback_model in PREMIUM_FALLBACK_MODELS:
+        st.toast(f"Primary model overloaded. Trying {fallback_model}...", icon=":material/warning:")
+        result = validate_and_generate("OpenRouter", fallback_model, or_keys, prompt, system_prompt, allow_fallback=False)
+        if "API_ERROR" not in str(result):
+            return result
+    return None
+
 # --- MODULAR AI ROUTER WITH AUTO-DISCOVERY ---
 def validate_and_generate(provider, model_name, api_keys, prompt=None, system_prompt=None, allow_fallback=True):
     """
@@ -101,6 +135,10 @@ def validate_and_generate(provider, model_name, api_keys, prompt=None, system_pr
                 return response.json()['choices'][0]['message']['content'] if prompt else f"Connected: {model_name}"
 
             if prompt and allow_fallback:
+                if _is_premium_fallback_allowed():
+                    premium_result = _openrouter_premium_fallback(prompt, system_prompt)
+                    if premium_result:
+                        return premium_result
                 gemini_key_raw = get_secret(["INTERNAL_AI_KEY"], "INTERNAL_AI_KEY")
                 if gemini_key_raw:
                     gemini_keys = [k.strip() for k in str(gemini_key_raw).split(',') if k.strip()]
